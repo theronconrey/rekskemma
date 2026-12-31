@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Base models · rekskemma{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<h1>Base models</h1>
+<p class="muted">Every platform the fleet actually runs. A host holds exactly what its base model says. Each one is listed under the base model it came from.</p>
+{% if waiting %}
+<p class="notice"><a href="{{ url_for('reviews') }}">{{ waiting }} change{{ '' if waiting == 1 else 's' }} between base models</a> {{ 'is' if waiting == 1 else 'are' }} waiting for an engineer to confirm or reject.</p>
+{% endif %}
+
+{% if bases %}
+{% for model, group in bases|groupby('host_model') %}
+<section class="card">
+  <h2>{{ model }}</h2>
+  <div class="scroll"><table>
+    <tr><th>Base model</th><th>Holds</th><th>Came from</th><th>Differs by</th><th class="num">Hosts</th></tr>
+    {% for b in group %}
+    <tr>
+      <td><a href="{{ url_for('base_model', base_id=b.id) }}">{{ b.name }}</a>
+        {% if b.status == 'provisional' %} <span class="tag new_model">provisional</span>{% endif %}
+        {% if b.status == 'rejected' %} <span class="tag rejected">rejected</span>{% elif b.retired_at %} <span class="tag closed">retired</span>{% endif %}</td>
+      <td>{{ b.holds or 'Nothing' }}</td>
+      <td>{{ b.parent or '—' }}</td>
+      <td>{% if b.counts_changed %}{{ b.counts_changed }}{% endif %}{% if b.counts_changed and b.models_added %}; {% endif %}{% if b.models_added %}also accepts {{ b.models_added }}{% endif %}{% if not b.counts_changed and not b.models_added %}—{% endif %}</td>
+      <td class="num">{{ b.hosts }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endfor %}
+{% else %}
+<section class="card"><p class="muted">No base models yet. One is made when a host is given its expected contents, or when a fleet is loaded.</p></section>
+{% endif %}
+
+{% if ops %}<p class="muted">To set up a base model by hand, use <a href="{{ url_for('setup') }}">models and classes</a>.</p>{% endif %}
+{% endblock %}

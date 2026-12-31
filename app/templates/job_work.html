@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}{{ wo.external_key or 'Job ' ~ wo.id }} · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block body %}
+{% set here = room_of('asset', wo.asset_id) %}
+{% set may_work = can('technician', here) %}
+<p class="crumb"><a href="{{ url_for('job') }}">Jobs</a></p>
+<h1>{{ wo.external_key or 'Job ' ~ wo.id }}{% if not active %} <span class="tag closed">{{ wo.state }}</span>{% endif %}</h1>
+
+<section class="card">
+  <p><strong>{{ (ticket.title if ticket else wo.title) }}</strong></p>
+  {% if ticket and ticket.description %}<p>{{ ticket.description }}</p>{% endif %}
+  <p class="muted">
+    {% if ticket %}{{ ticket.status or 'Open' }} in {{ wo.external_system }}{% if ticket.url %} · <a href="{{ ticket.url }}" rel="noopener">open the ticket</a>{% endif %}
+    {% elif ticket_error %}{{ ticket_error }} You can still record the work; it will be kept here.
+    {% elif wo.external_key %}The ticket could not be found. You can still record the work.
+    {% else %}Started here by {{ wo.opened_by }}, with no ticket.
+    {% endif %}
+  </p>
+  {% if active and not wo.external_key %}
+  <form method="post" action="{{ url_for('job_finish', wo_id=wo.id) }}">{{ csrf_field() }}<button class="secondary">Finish this job</button></form>
+  {% endif %}
+</section>
+
+{% if active and not may_work %}{{ cannot('technician', here) }}{% endif %}
+{% if active and may_work %}
+<section class="card">
+  <h2>Record what you did</h2>
+  <h3>Swapped a part</h3>
+  <form method="post" action="{{ url_for('job_swap', wo_id=wo.id) }}" class="stack">
+    {{ csrf_field() }}
+    <div class="pair">
+      <label>Part that came out <input name="out" placeholder="Scan its serial or tag" autocomplete="off" autofocus required></label>
+      <label>Part that went in <input name="in" placeholder="Scan its serial or tag" autocomplete="off" required></label>
+    </div>
+    <div class="pair">
+      <label>The old part
+        <select name="condition">
+          <option value="faulty">is faulty</option>
+          <option value="used">still works</option>
+        </select>
+      </label>
+      <div class="end"><button>Record swap</button></div>
+    </div>
+  </form>
+  <p class="muted">The new part goes into the old part's slot.</p>
+
+  <details>
+    <summary>Added a part</summary>
+    <form method="post" action="{{ url_for('job_add', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      {% if not wo.asset_id %}<input name="host" placeholder="Scan the host" aria-label="Host" autocomplete="off" required>{% endif %}
+      <input name="in" placeholder="Scan the part that went in" aria-label="Part that went in" autocomplete="off" required>
+      <input name="slot" placeholder="Slot (optional)" aria-label="Slot" maxlength="30">
+      <button>Record add</button>
+    </form>
+  </details>
+  <details>
+    <summary>Removed a part</summary>
+    <form method="post" action="{{ url_for('job_remove', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="out" placeholder="Scan the part that came out" aria-label="Part that came out" autocomplete="off" required>
+      <select name="condition" aria-label="Condition of the part">
+        <option value="">Condition unchanged</option>
+        <option value="faulty">It is faulty</option>
+      </select>
+      <button>Record removal</button>
+    </form>
+  </details>
+  <details>
+    <summary>Fitted a host in a rack</summary>
+    <form method="post" action="{{ url_for('job_fit', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="host" placeholder="Scan the host you fitted" aria-label="Host fitted" autocomplete="off" required>
+      <input name="rack" placeholder="Scan the rack" aria-label="Rack" autocomplete="off" required>
+      <input name="unit" placeholder="Lowest unit" aria-label="Lowest unit it takes up" inputmode="numeric" maxlength="3">
+      <button>Record fit</button>
+    </form>
+    <p class="muted">The unit is the lowest one the host takes up, counted from 1 at the bottom of the rack.</p>
+  </details>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Host</h2>
+  {% if wo.asset_id %}
+  <p><a href="{{ url_for('asset', asset_id=wo.asset_id) }}">{{ wo.host_model }} {{ tag_of(wo.asset_id) }}</a>{% if wo.host_serial %} <span class="muted">· serial {{ wo.host_serial }}</span>{% endif %}</p>
+  <p class="muted">{% if wo.location_path %}{{ wo.location_path }}{% endif %}{% if wo.rack_asset_id %} · rack {{ tag_of(wo.rack_asset_id) }}{% endif %}{% if wo.host_slot %} · {{ wo.host_slot }}{% endif %}</p>
+  {% if review %}
+  <p class="notice">Waiting for a lead to review: {{ review.found }}. This does not stop the work.</p>
+  {% endif %}
+  {% if parts %}
+  <table>
+    <tr><th>Slot</th><th>Part</th><th>Model</th><th>Serial</th></tr>
+    {% for p in parts %}
+    <tr>
+      <td>{{ p.slot or '—' }}</td>
+      <td>{{ p.commodity }}</td>
+      <td>{{ (p.vendor ~ ' ' ~ p.vendor_model) if p.vendor or p.vendor_model else '—' }}</td>
+      <td>{{ p.serial or tag_of(p.id) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">Nothing is recorded as installed in it.</p>
+  {% endif %}
+  {% else %}
+  <p class="muted">{{ 'The ticket does not name a host we hold.' if wo.external_key else 'This job is not about one host.' }} Scan the host when you record the work.</p>
+  {% endif %}
+</section>
+
+
+{% if done or fitted %}
+<section class="card">
+  <h2>Recorded on this job</h2>
+  <ul class="list">
+    {% for f in fitted %}
+    <li><strong>Fitted:</strong> <a href="{{ url_for('asset', asset_id=f.id) }}">{{ tag_of(f.id) }}</a> in rack {{ tag_of(f.rack) }}{% if f.start_unit %} at unit {{ f.start_unit }}{% endif %}</li>
+    {% endfor %}
+    {% for d in done %}
+    <li>
+      {% if d.kind == 'repair' %}<strong>Repair:</strong> {{ d.removed }} out, {{ d.added }} in
+      {% elif d.kind == 'add' %}<strong>Added:</strong> {{ d.added }} <span class="muted">{{ d.added_model }}</span>
+      {% else %}<strong>Removed:</strong> {{ d.removed }} <span class="muted">{{ d.removed_model }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if holding %}
+<section class="card">
+  <h2>You are holding</h2>
+  <ul class="list">
+    {% for h in holding %}
+    <li><a href="{{ url_for('asset', asset_id=h.id) }}">{{ h.commodity }} {{ tag_of(h.id) }}</a>
+      <span class="tag {{ h.condition }}">{{ h.condition }}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="muted">These are recorded as with you until they are put in a bin.</p>
+</section>
+{% endif %}
+{% endblock %}

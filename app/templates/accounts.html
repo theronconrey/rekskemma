@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Accounts · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<h1>Accounts and settings</h1>
+<p class="muted">Who may sign in, and the rules for this installation. What each person can change, and who administers, is set by their <a href="{{ url_for('groups') }}">groups</a>. Everything changed here goes on the log.</p>
+
+<section class="card">
+  <h2>People</h2>
+  <div class="scroll"><table>
+    <tr><th>Name</th><th>Status</th><th>Groups</th><th>Last signed in</th><th>Added by</th><th></th></tr>
+    {% for p in people %}
+    <tr>
+      <td>{{ p.name }}{% if p.name == session.user %} <span class="muted">(you)</span>{% endif %}</td>
+      <td>{% if not p.active %}<span class="tag">switched off</span>{% elif p.is_admin %}<span class="tag">administrator</span> through {{ p.admin_through }}{% else %}Signed-in user{% endif %}{% if not p.active and p.admin_through %} <span class="muted">would administer through {{ p.admin_through }}</span>{% endif %}{% if p.locked %} <span class="tag">locked for a few minutes</span>{% endif %}</td>
+      <td>{{ p.groups or '—' }}</td>
+      <td>{{ p.last_login_at.strftime('%d %b %Y %H:%M') if p.last_login_at else 'Never' }}</td>
+      <td>{{ p.created_by }}</td>
+      <td>
+        <details><summary>Change</summary>
+          {% if p.name == only_admin %}
+          <p class="muted">The only administrator, so it cannot be switched off or lose administration. Make someone else an administrator first.</p>
+          {% else %}
+          <form method="post" action="{{ url_for('account_set', name=p.name) }}" class="row">
+            {{ csrf_field() }}
+            <select name="change" aria-label="Change for {{ p.name }}">
+              {% if p.active %}<option value="off">Switch off</option>{% else %}<option value="on">Switch on</option>{% endif %}
+              {% if not p.admin_through %}<option value="admin">Make an administrator</option>{% elif not p.admin_mixed %}<option value="not_admin">Remove administration</option>{% endif %}
+            </select>
+            <button class="secondary">Apply</button>
+          </form>
+          {% if p.admin_mixed %}<p class="muted">Administers through {{ p.admin_mixed }}, which gives other functions too. To take administration away, change that group on the <a href="{{ url_for('groups') }}">Groups</a> page.</p>{% endif %}
+          {% endif %}
+          <form method="post" action="{{ url_for('account_password', name=p.name) }}" class="row">
+            {{ csrf_field() }}
+            <input name="password" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password for {{ p.name }}" required minlength="{{ minimum }}">
+            <button class="secondary">Set password</button>
+          </form>
+        </details>
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">An account is switched off, never deleted, so its name stays on everything that person did.</p>
+
+  <h3>Add someone</h3>
+  <form method="post" action="{{ url_for('account_add') }}" class="stack">
+    {{ csrf_field() }}
+    <div class="pair">
+      <label>Name <input name="name" autocomplete="off" required maxlength="40"></label>
+      <label>First password <input name="password" type="password" autocomplete="new-password" required minlength="{{ minimum }}"></label>
+    </div>
+    <label class="choice"><input type="checkbox" name="admin" value="1"><span>An administrator<small>May add accounts, set up groups and change these settings</small></span></label>
+    <button>Add account</button>
+  </form>
+  <p class="muted">Passwords need at least {{ minimum }} characters. Hand the first one over yourself and ask them to change it.</p>
+</section>
+
+<section class="card">
+  <h2>Rules</h2>
+  {% for s in settings %}
+  <form method="post" action="{{ url_for('setting_set', key=s.key) }}" class="setting">
+    {{ csrf_field() }}
+    <p><strong>{{ setting_names.get(s.key, s.key) }}</strong> <span class="tag">{{ 'on' if s.on else 'off' }}</span></p>
+    <p class="muted">{{ s.note }}</p>
+    <input type="hidden" name="value" value="{{ 'false' if s.on else 'true' }}">
+    <button class="secondary">Turn {{ 'off' if s.on else 'on' }}</button>
+  </form>
+  {% endfor %}
+</section>
+
+{% if recent %}
+<section class="card">
+  <h2>Recent changes here</h2>
+  {% with history=recent %}{% include "_history.html" %}{% endwith %}
+</section>
+{% endif %}
+{% endblock %}

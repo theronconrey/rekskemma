@@ -1,0 +1,9 @@
+{% if history %}
+<table class="history">
+  {% for h in history %}
+  <tr><td class="when">{{ h.at }}</td><td class="who">{{ h.actor }}</td><td>{{ h.text }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">Nothing recorded yet.</p>
+{% endif %}

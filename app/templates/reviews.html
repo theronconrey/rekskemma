@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Reviews · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block body %}
+<h1>Reviews</h1>
+<p class="muted">A review opens by itself when a host stops matching its base model. The work is not held up while it waits. Each difference gets its own decision.</p>
+
+{% if not waiting %}
+<section class="card"><p>Nothing is waiting for a decision.</p></section>
+{% endif %}
+
+{% for r in waiting %}
+<section class="card review">
+  <h2><a href="{{ url_for('asset', asset_id=r.host_asset_id) }}">{{ r.host_model }} {{ tag_of(r.host_asset_id) }}</a></h2>
+  <p class="muted">{{ r.location_path or 'Not in a rack' }}{% if r.rack_asset_id %} · rack {{ tag_of(r.rack_asset_id) }}{% endif %} · base model {{ r.base }}</p>
+  <p class="muted">Changed by {{ r.opened_by }}{% if r.external_key %} on <a href="{{ url_for('job_work', wo_id=r.work_order_id) }}">{{ r.external_key }}</a>: {{ r.work_title }}{% elif r.work_order_id %} on <a href="{{ url_for('work_order', wo_id=r.work_order_id) }}">work order {{ r.work_order_id }}</a>{% endif %}</p>
+
+  {% if r.recommended %}
+  <p class="notice"><strong>Recommendation.</strong> {{ r.recommendation_reason }}
+    <span class="muted">From {{ r.recommended_by }}{% if r.recommended_origin == 'ai' %}, an AI account{% endif %}. It is marked on each difference below. Check it; the decision is yours.</span></p>
+  {% endif %}
+
+  {% set can_decide = not (r.opened_by == me and not self_review) and r.recommended_by != me %}
+  {% set review_room = room_of('asset', r.host_asset_id) %}
+  {% if not can('lead', review_room) %}
+  {% for d in r.differences %}<p class="found"><strong>{{ d.line }}</strong></p>{% endfor %}
+  <p class="muted"><strong>Read only.</strong> Needs lead where the host is.</p>
+  {% elif not can_decide %}
+  {% for d in r.differences %}<p class="found"><strong>{{ d.line }}</strong></p>{% endfor %}
+  <p class="muted">{% if r.recommended_by == me %}You recommended on this, so someone else decides it.{% else %}This was your change, so someone else decides it.{% endif %}</p>
+  {% else %}
+  <form method="post" action="{{ url_for('review_decide', review_id=r.id) }}" class="stack">
+    {{ csrf_field() }}
+    {% for d in r.differences %}
+    {% set rec = (r.recommended or {}).get(d.diff_key) %}
+    <fieldset class="difference">
+      <legend>{{ d.line }}</legend>
+      <input type="hidden" name="k_{{ loop.index }}" value="{{ d.diff_key }}">
+      {% if d.rejected_before %}<p class="notice">This model was rejected for this base model before, by {{ d.rejected_before }}.</p>{% endif %}
+      {% if d.kind == 'new_model' %}
+      <label class="choice"><input type="radio" name="d_{{ loop.index }}" value="accept_model" required {{ 'checked' if rec == 'accept_model' }}><span>{{ exits.accept_model }} <span class="muted">Any host on {{ r.base }} may hold this model from now on.</span>{% if rec == 'accept_model' %} <span class="tag">recommended</span>{% endif %}</span></label>
+      {% endif %}
+      <label class="choice"><input type="radio" name="d_{{ loop.index }}" value="base_model" required {{ 'checked' if rec == 'base_model' }}><span>{{ exits.base_model }} <span class="muted">This host is a different platform and moves to a base model that says so.</span>{% if rec == 'base_model' %} <span class="tag">recommended</span>{% endif %}</span></label>
+      <label class="choice"><input type="radio" name="d_{{ loop.index }}" value="reject" required {{ 'checked' if rec == 'reject' }}><span>{{ exits.reject }} <span class="muted">The host has to be put back. A replacement request is opened.</span>{% if rec == 'reject' %} <span class="tag">recommended</span>{% endif %}</span></label>
+    </fieldset>
+    {% endfor %}
+
+    <fieldset class="difference">
+      <legend>If it is a different base model, which one?</legend>
+      {% if r.matches %}
+      <p class="notice">A base model already describes this host as it stands. Switch to it unless this host really is something else.</p>
+      {% for m in r.matches %}
+      <label class="choice"><input type="radio" name="base" value="switch:{{ m.id }}" {{ 'checked' if loop.first }}><span>Switch to <strong>{{ m.name }}</strong> <span class="muted">{{ m.hosts }} host{{ '' if m.hosts == 1 else 's' }} on it{% if m.status == 'provisional' %} · provisional: an engineer has not confirmed it, and may still reject it{% endif %}</span></span></label>
+      {% endfor %}
+      <label class="choice"><input type="radio" name="base" value="new"><span>A new base model, named below</span></label>
+      {% else %}
+      <p class="muted">No base model describes this host yet, so it needs a new one. Its parent will be {{ r.base }}.</p>
+      <input type="hidden" name="base" value="new">
+      {% endif %}
+      <label>Name for a new base model <input name="new_base" maxlength="80" autocomplete="off" value="{{ r.recommended_base or '' }}"></label>
+    </fieldset>
+
+    <div class="pair">
+      <label>Note <input name="note" maxlength="200" autocomplete="off"></label>
+      <label>Ticket link <input name="link" maxlength="300" autocomplete="off" inputmode="url"></label>
+    </div>
+    <p class="muted">A rejection needs a note or a ticket link.</p>
+    <button>Decide</button>
+  </form>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if steps %}
+<section class="card">
+  <h2>Waiting for an engineer</h2>
+  <p class="muted">Changes of base model that a lead has proposed. Confirming one approves it for every host: the same change then needs no review. Rejecting one reverts the hosts that made it.</p>
+  {% for s in steps %}
+  <div class="step">
+    <p><strong>{{ s.from_base_model }}</strong> to <strong>{{ s.to_base_model }}</strong> <span class="tag">provisional</span></p>
+    <p class="muted">{{ s.host_model }} · {{ s.hosts }} host{{ '' if s.hosts == 1 else 's' }} on it · proposed by {{ s.proposed_by }}{% if s.parts_changed %} · parts: {{ s.parts_changed }}{% endif %}{% if s.models_added %} · also accepts {{ s.models_added }}{% endif %}</p>
+    {% if not can('engineer') %}
+    <p class="muted"><strong>Read only.</strong> Needs engineer.</p>
+    {% elif s.needs %}
+    <p class="notice"><strong>Read only.</strong> {{ s.needs }}</p>
+    {% elif s.proposed_by == me and not own_steps %}
+    <p class="muted">You proposed this, so someone else confirms or rejects it.</p>
+    {% else %}
+    <div class="pair">
+      <form method="post" action="{{ url_for('step_confirm', from_id=s.from_base_model_id, to_id=s.to_base_model_id) }}" class="stack">
+        {{ csrf_field() }}
+        <label>Note (optional) <input name="note" maxlength="200" autocomplete="off"></label>
+        <button>Confirm</button>
+      </form>
+      <form method="post" action="{{ url_for('step_reject', from_id=s.from_base_model_id, to_id=s.to_base_model_id) }}" class="stack">
+        {{ csrf_field() }}
+        <label>Why it is rejected <input name="note" maxlength="200" autocomplete="off" required></label>
+        <button class="secondary">Reject and revert {{ s.hosts }} host{{ '' if s.hosts == 1 else 's' }}</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if put_back %}
+<section class="card">
+  <h2>Waiting to be put back</h2>
+  <p class="muted">Rejected changes that are still in the host. Each clears by itself when the host matches its base model again.</p>
+  <ul class="list">
+    {% for q in put_back %}
+    <li>
+      <a href="{{ url_for('asset', asset_id=q.host_asset_id) }}"><strong>{{ tag_of(q.host_asset_id) }}</strong></a> · {{ q.wanted }}
+      <br><span class="muted">{{ q.location_path or 'Not in a rack' }} · asked by {{ q.requested_by }}{% if q.note %}: {{ q.note }}{% endif %}{% if q.link %} · <a href="{{ q.link }}">{{ q.link }}</a>{% endif %}{% if q.external_key %} · from <a href="{{ url_for('job_work', wo_id=q.work_order_id) }}">{{ q.external_key }}</a>{% endif %}{% if q.ticket_key %} · ticket to put it back: {% if q.ticket_url %}<a href="{{ q.ticket_url }}">{{ q.ticket_key }}</a>{% else %}{{ q.ticket_key }}{% endif %}{% else %} · no ticket raised{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if bases.n %}
+<section class="card">
+  <h2>Base models</h2>
+  <p><a href="{{ url_for('base_models') }}">{{ bases.n }} base model{{ '' if bases.n == 1 else 's' }}</a>{% if bases.provisional %}, {{ bases.provisional }} provisional{% endif %}.
+    <span class="muted">Every platform the fleet actually runs, and how each differs from the one it came from.</span></p>
+</section>
+{% endif %}
+
+{% if decided %}
+<section class="card">
+  <h2>Recently closed</h2>
+  <ul class="list">
+    {% for r in decided %}
+    <li>
+      <strong>{{ r.state|capitalize }}</strong> · {{ tag_of(r.host_asset_id) }}: {{ r.found }}
+      <br><span class="muted">{% if r.decided_by %}by {{ r.decided_by }}{% if r.moved_to %} · moved to {{ r.moved_to }}{% endif %}{% if r.decision_note %}: {{ r.decision_note }}{% endif %}{% if r.decision_link %} · <a href="{{ r.decision_link }}">{{ r.decision_link }}</a>{% endif %}{% else %}the host was put back before anyone decided{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% from "_shape.html" import next_step, other_changes, change %}
+{% block title %}{{ asset.commodity }} {{ tag_of(asset.id) }} · rekskemma{% endblock %}
+{% set status_words = {'in_stock': 'in stock', 'in_cart': 'in a cart', 'installed': 'installed', 'out': 'out with a vendor', 'disposed': 'disposed of'} %}
+{# Each form that can be the next step is written once. `button` is the class of its
+   button: none for the next step, "secondary" under Other changes. #}
+{% macro pick_form(button='') %}
+  <form method="post" action="{{ url_for('asset_pick', asset_id=asset.id) }}" class="row">
+    {{ csrf_field() }}
+    <select name="cart_id" aria-label="Cart">
+      {% for c in my_carts %}<option value="{{ c.id }}">Cart {{ c.id }}</option>{% endfor %}
+      <option value="new">New cart</option>
+    </select>
+    <button{% if button %} class="{{ button }}"{% endif %}>{{ 'Pull into a cart' if asset.status == 'installed' else 'Pick into a cart' }}</button>
+  </form>
+{% endmacro %}
+
+{% macro install_form(button='') %}
+  <form method="post" action="{{ url_for('asset_install', asset_id=asset.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="code" placeholder="Scan what it goes into" aria-label="Asset or location code" autocomplete="off" required>
+    <input name="slot" placeholder="Slot (optional)" aria-label="Slot" maxlength="30">
+    <button{% if button %} class="{{ button }}"{% endif %}>Install</button>
+  </form>
+  <p class="muted">Scan the asset it goes into, or the location for a rack or a host on a shelf.</p>
+{% endmacro %}
+
+{% macro store_form(button='') %}
+  <form method="post" action="{{ url_for('asset_store', asset_id=asset.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="code" placeholder="Scan the bin" aria-label="Bin code" autocomplete="off" required>
+    <button{% if button %} class="{{ button }}"{% endif %}>Put in bin</button>
+  </form>
+{% endmacro %}
+
+{% block body %}
+{% set here = room_of('asset', asset.id) %}
+{% set may_move = can('logistics technician', here) %}
+{% set may_install = can('technician', here) %}
+{% set may_stock = can('logistics', here) %}
+{% set may_any = can(ANY_FUNCTION, here) %}
+{% set live = asset.status != 'disposed' %}
+{% set can_move = movable and may_move %}
+{% set can_install = can_move and asset.status != 'installed' and may_install %}
+{% set came_back = asset.status == 'out' and ops and can('logistics') %}
+{% set pick_name = 'Pull into a cart' if asset.status == 'installed' else 'Pick into a cart' %}
+{# The next step: the first line that fits, and that this person is offered today. #}
+{% set step = none if not live
+         else 'back' if came_back
+         else none if asset.base_model_id or not can_move
+         else 'install' if asset.status == 'in_cart' and not ops and can_install and asset.condition != 'faulty'
+         else 'store' if asset.status == 'in_cart' and ops
+         else 'pick' if asset.status == 'in_stock' or (asset.status == 'installed' and not ops)
+         else none %}
+
+{# What it is #}
+<h1>{{ asset.commodity }} <span class="tag {{ asset.status }}">{{ status_words[asset.status] }}</span></h1>
+<p class="muted">
+  {{ tag_of(asset.id) }} · serial {{ asset.serial or 'not recorded' }}
+  · <span class="tag {{ asset.condition }}">{{ asset.condition }}</span>
+  {% if asset.data_bearing %}· holds data{% endif %}
+  {% if asset.owner %}· owner: {{ asset.owner }}{% endif %}
+</p>
+
+<section class="card">
+  {% if asset.status == 'in_stock' %}
+  <p><a href="{{ url_for('bin_page', bin_id=asset.bin_id) }}">Bin {{ '%06d' % asset.bin_id }}</a> · {{ asset.bin_path }}</p>
+  {% elif asset.status == 'in_cart' %}
+  <p><a href="{{ url_for('cart', cart_id=asset.cart_id) }}">Cart {{ asset.cart_id }}</a>, held by {{ asset.cart_responsible }}{% if asset.cart_status == 'staged' %} (staged, contents frozen){% endif %}</p>
+  {% elif asset.status == 'installed' and asset.parent_asset_id %}
+  <p>In <a href="{{ url_for('asset', asset_id=asset.parent_asset_id) }}">{{ asset.parent_commodity }} {{ tag_of(asset.parent_asset_id) }}</a>{% if asset.slot %}, {{ asset.slot }}{% endif %}</p>
+  {% if asset.location_path %}<p class="muted">{{ asset.location_path }}</p>{% endif %}
+  {% elif asset.status == 'installed' %}
+  <p><a href="{{ url_for('location', loc_id=asset.location_id) }}">{{ asset.location_path }}</a>{% if asset.slot %}, {{ asset.slot }}{% endif %}</p>
+  {% elif asset.status == 'out' %}
+  <p>Out with {{ asset.external }}</p>
+  {% else %}
+  <p>Disposed of: {{ disposals.get(asset.disposal_method, asset.disposal_method)|lower }}{% if asset.disposal_witness %}, witnessed by {{ asset.disposal_witness }}{% endif %}</p>
+  {% endif %}
+  {% if asset.reserved_work_order_id %}
+  <p class="muted">Held for <a href="{{ url_for('work_order', wo_id=asset.reserved_work_order_id) }}">work order {{ asset.reserved_work_order_id }}</a>: {{ asset.reserved_title }}</p>
+  {% endif %}
+  {% if asset.sanitized_at %}<p class="muted">Sanitized by {{ asset.sanitized_by }}: {{ asset.sanitize_method }}</p>{% endif %}
+</section>
+
+{# The next step, or the Read only notice in its place #}
+{% if not may_any and live %}{{ cannot(ANY_FUNCTION, here) }}{% endif %}
+{% if step == 'back' %}
+{% call next_step('It came back') %}
+  <form method="post" action="{{ url_for('asset_store', asset_id=asset.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="code" placeholder="Scan the bin" aria-label="Bin code" autocomplete="off" required>
+    <select name="condition" aria-label="Condition">
+      {% for c in conditions %}<option value="{{ c }}" {{ 'selected' if c == 'tested' }}>{{ c|capitalize }}</option>{% endfor %}
+    </select>
+    <button>Return to stock</button>
+  </form>
+{% endcall %}
+{% elif step == 'install' %}
+{% call next_step('Install') %}{{ install_form() }}{% endcall %}
+{% elif step == 'store' %}
+{% call next_step('Put in a bin') %}{{ store_form() }}{% endcall %}
+{% elif step == 'pick' %}
+{% call next_step(pick_name) %}{{ pick_form() }}{% endcall %}
+{% endif %}
+
+{# What is in it: the contents table, its review notices and its own two controls, as they were #}
+{% if contents or asset.base_model_id or (ops and bases) %}
+<section class="card">
+  <h2>Installed in it</h2>
+  {% if asset.base_model_id %}
+  <p class="muted">Base model: {{ asset.base_name }}. A host holds exactly what its base model says, and each row is set against it.</p>
+  {% endif %}
+  {% if contents %}
+  <div class="scroll">
+  <table class="contents">
+    <tr><th>Slot</th><th>Item</th><th class="roomy">Tag</th><th class="roomy">Serial</th>{% if asset.base_model_id %}<th>Against the base model</th>{% endif %}</tr>
+    {% for c in contents %}
+    <tr>
+      <td>{{ c.slot or '—' }}</td>
+      {% if c.missing %}
+      <td>{{ c.commodity }}</td><td class="roomy">—</td><td class="roomy">—</td>
+      {% else %}
+      <td><a href="{{ url_for('asset', asset_id=c.id) }}">{{ c.commodity }}</a>{% if c.condition == 'faulty' %} <span class="tag faulty">faulty</span>{% endif %}
+        <span class="tight muted">{{ c.tag }}{% if c.serial %} · {{ c.serial }}{% endif %}</span></td>
+      <td class="roomy">{{ c.tag }}</td>
+      <td class="roomy">{{ c.serial or '—' }}</td>
+      {% endif %}
+      {% if asset.base_model_id %}<td><span class="tag {{ c.flag[0] }}">{{ c.flag[1] }}</span></td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% elif asset.base_model_id %}
+  <p class="muted">Nothing is installed in it, and its base model expects nothing.</p>
+  {% endif %}
+
+  {% if asset.base_model_id %}
+  {% if replacement %}
+  <p class="notice"><strong>Waiting to be put back.</strong> A lead rejected: {{ replacement.wanted }}.
+    {% if replacement.note %}{{ replacement.note }}{% endif %}
+    {% if replacement.link %}<a href="{{ replacement.link }}">{{ replacement.link }}</a>{% endif %}
+    <span class="muted">Asked by {{ replacement.requested_by }}. This clears by itself when the host matches its base model.</span></p>
+  {% elif open_review %}
+  <p class="muted">A difference is not an error. It is <a href="{{ url_for('reviews') }}">waiting for a lead to decide</a>.</p>
+  {% elif still_building and asset.status != 'disposed' and may_any %}
+  <p class="muted">This host is still being built, so missing parts are not reviewed. If it will run as it stands, ask a lead.</p>
+  <form method="post" action="{{ url_for('asset_review', asset_id=asset.id) }}">{{ csrf_field() }}<button class="secondary">Ask a lead to decide</button></form>
+  {% endif %}
+  {% elif ops and bases %}
+  <p class="muted">This host has no base model yet, so nothing is expected of it.</p>
+  {% endif %}
+
+  {% if ops and may_any and asset.status != 'disposed' %}
+  {% if bases %}
+  <details>
+    <summary>{{ 'Move to another base model' if asset.base_model_id else 'Give it a base model' }}</summary>
+    <form method="post" action="{{ url_for('asset_base', asset_id=asset.id) }}" class="row">
+      {{ csrf_field() }}
+      <select name="base_id" aria-label="Base model">
+        {% for b in bases %}<option value="{{ b.id }}" {{ 'selected' if b.id == asset.base_model_id }}>{{ b.name }}</option>{% endfor %}
+      </select>
+      <button>Set</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{# Other changes: everything else this person is offered, each behind one line #}
+{% call other_changes() %}
+  {% if can_move %}
+  {% if asset.status != 'in_cart' and step != 'pick' %}
+  {% call change(pick_name) %}{{ pick_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% if can_install and step != 'install' %}
+  {% call change('Install') %}
+  {% if asset.condition == 'faulty' %}
+  <p class="muted">Marked faulty, so it cannot be installed.</p>
+  {% else %}
+  {{ install_form('secondary') }}
+  {% endif %}
+  {% endcall %}
+  {% endif %}
+  {% if step != 'store' %}
+  {% call change('Put in a bin') %}{{ store_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% endif %}
+  {% if live and may_move %}
+  {% call change('Condition') %}
+  <form method="post" action="{{ url_for('asset_condition', asset_id=asset.id) }}" class="row">
+    {{ csrf_field() }}
+    <select name="condition" aria-label="Condition">
+      {% for c in conditions %}<option value="{{ c }}" {{ 'selected' if c == asset.condition }}>{{ c|capitalize }}</option>{% endfor %}
+    </select>
+    <input name="note" placeholder="Note (optional)" aria-label="Note" maxlength="200">
+    <button class="secondary">Save</button>
+  </form>
+  <p class="muted">A faulty item cannot be installed until it is marked tested.</p>
+  {% endcall %}
+  {% endif %}
+  {% if ops and may_any and live %}
+  {% call change('Print asset tag') %}
+  <form method="post" action="{{ url_for('label_asset', asset_id=asset.id) }}">
+    {{ csrf_field() }}<button class="secondary">Print asset tag</button>
+  </form>
+  {% endcall %}
+  {% if asset.status in ('in_stock', 'in_cart') %}
+  {% call change('Stop holding it for work order ' ~ asset.reserved_work_order_id if asset.reserved_work_order_id else 'Hold it for the work you are on') %}
+    {% if asset.reserved_work_order_id %}
+    <form method="post" action="{{ url_for('asset_release', asset_id=asset.id) }}">{{ csrf_field() }}<button class="secondary">Release</button></form>
+    {% elif current_work %}
+    <form method="post" action="{{ url_for('asset_reserve', asset_id=asset.id) }}">{{ csrf_field() }}<button class="secondary">Hold for work order {{ current_work.id }}</button></form>
+    {% else %}
+    <p class="muted">Choose a work order to work on first.</p>
+    {% endif %}
+  {% endcall %}
+  {% call change('Record sanitization') %}
+    <form method="post" action="{{ url_for('asset_sanitize', asset_id=asset.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="method" placeholder="Method, e.g. NIST 800-88 purge" aria-label="Method" required maxlength="80">
+      <button class="secondary">Record</button>
+    </form>
+  {% endcall %}
+  {% endif %}
+  {% call change('Correct the tag') %}
+    <p class="muted">For a tag that was typed wrong. The old and new tags go on the history. If the label on the item is wrong too, print or fit a new one.</p>
+    <form method="post" action="{{ url_for('asset_tag', asset_id=asset.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="tag" placeholder="The tag as it should be" aria-label="New tag" autocomplete="off" required maxlength="40">
+      <button class="secondary">Correct</button>
+    </form>
+  {% endcall %}
+  {% call change('Owner') %}
+    <form method="post" action="{{ url_for('asset_owner', asset_id=asset.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="owner" value="{{ asset.owner or '' }}" placeholder="Team or person" aria-label="Owner" maxlength="80">
+      <button class="secondary">Save</button>
+    </form>
+  {% endcall %}
+  {% if asset.status != 'out' and may_stock %}
+  {% call change('Send to a vendor') %}
+    <p class="muted">Anything installed in it goes too. Items that hold data must be sanitized first.</p>
+    <form method="post" action="{{ url_for('asset_send_out', asset_id=asset.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="to" placeholder="Vendor and reference" aria-label="Vendor" required maxlength="80">
+      <button class="secondary">Send out</button>
+    </form>
+  {% endcall %}
+  {% endif %}
+  {% if asset.status != 'installed' and may_stock %}
+  {% call change('Dispose of it') %}
+    <p class="muted">Final. An item that holds data must be sanitized, or destroyed with a second person as witness.</p>
+    <form method="post" action="{{ url_for('asset_dispose', asset_id=asset.id) }}" class="row">
+      {{ csrf_field() }}
+      <select name="method" aria-label="Method">
+        {% for key, label in disposals.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+      <input name="witness" placeholder="Witness (for destruction)" aria-label="Witness" maxlength="40">
+      <button class="danger">Dispose</button>
+    </form>
+  {% endcall %}
+  {% endif %}
+  {% endif %}
+{% endcall %}
+
+{# History #}
+<section class="card">
+  <h2>History</h2>
+  {% include "_history.html" %}
+</section>
+{% endblock %}

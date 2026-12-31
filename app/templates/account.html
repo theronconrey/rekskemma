@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Your account · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block body %}
+<h1>Your account</h1>
+<section class="card narrow">
+  <h2>Change your password</h2>
+  <form method="post" class="stack">
+    {{ csrf_field() }}
+    <label>Current password <input name="current" type="password" autocomplete="current-password" required></label>
+    <label>New password <input name="password" type="password" autocomplete="new-password" required minlength="{{ minimum }}">
+      <small class="muted">At least {{ minimum }} characters.</small></label>
+    <label>New password again <input name="again" type="password" autocomplete="new-password" required></label>
+    <button>Change password</button>
+  </form>
+  <p class="muted">You are signed in as {{ session.user }}. Changing your password signs out every other browser signed in as you.</p>
+</section>
+<section class="card narrow">
+  <h2>What you can do</h2>
+  <p class="muted">You can read everything. A change needs the right function in the room it happens in.</p>
+  {% if rights %}
+  <table>
+    <tr><th>Function</th><th>Where</th></tr>
+    {% for label, what, where in rights %}
+    <tr><td><strong>{{ label }}</strong><br><span class="muted">{{ what }}</span></td><td>{{ where }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p><strong>Read only.</strong> You have no function yet. An administrator sets this.</p>
+  {% endif %}
+  {% for scope in engineer_scopes %}<p>Engineer: {{ scope }}. <span class="muted">Changes between base models, for these parts and models only.</span></p>
+  {% endfor %}
+  {% if is_admin %}<p>Administer: the whole installation. <span class="muted">Accounts, <a href="{{ url_for('groups') }}">groups</a>, settings and each room's rule for data eradication.</span></p>{% endif %}
+</section>
+{% endblock %}

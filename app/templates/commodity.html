@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ commodity.name }} · rekskemma{% endblock %}
+{% set serialized = commodity.tracking == 'serialized' %}
+{% block body %}
+{% set may_catalogue = can('logistics engineer') %}
+<h1>{{ commodity.name }}</h1>
+<p class="muted">{{ code('CID', commodity.id) }} · {{ 'tracked by serial number' if serialized else 'unit: ' ~ commodity.unit }}{% if commodity.data_bearing %} · holds data{% endif %}{% if commodity.manufacturer %} · {{ commodity.manufacturer }}{% endif %}{% if commodity.part_number %} {{ commodity.part_number }}{% endif %}</p>
+
+<section class="card figure">
+  <div class="qr" role="img" aria-label="QR code for {{ code('CID', commodity.id) }}">{{ qr(code('CID', commodity.id)) }}</div>
+  <p class="muted">Scan this from the screen to open this commodity.</p>
+</section>
+
+{% if serialized and ops and can('logistics') %}
+<section class="card">
+  <h2>Receive one</h2>
+  <form method="post" action="{{ url_for('commodity_receive', commodity_id=commodity.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="serial" placeholder="Scan the maker's serial" aria-label="Serial number" autocomplete="off" maxlength="80">
+    <input name="tag" placeholder="Its asset tag, if it has one" aria-label="Asset tag" autocomplete="off" maxlength="40">
+    <input name="code" placeholder="Scan the bin" aria-label="Bin code" autocomplete="off" required>
+    <select name="condition" aria-label="Condition">
+      {% for c in conditions %}<option value="{{ c }}">{{ c|capitalize }}</option>{% endfor %}
+    </select>
+    <button>Receive</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>In bins: {{ commodity.in_bins }}</h2>
+  {% if in_bins %}
+  <table>
+    <tr><th>Bin</th><th>Where</th><th class="num">Qty</th></tr>
+    {% for b in in_bins %}
+    <tr>
+      <td><a href="{{ url_for('bin_page', bin_id=b.id) }}">{{ '%06d' % b.id }}</a></td>
+      <td>{{ b.path }}{% if b.position %} · {{ b.position }}{% endif %}</td>
+      <td class="num">{{ b.quantity }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">None in any bin.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>In carts: {{ commodity.in_carts }}</h2>
+  {% if in_carts %}
+  <table>
+    <tr><th>Cart</th><th>Responsible</th><th class="num">Qty</th></tr>
+    {% for c in in_carts %}
+    <tr>
+      <td><a href="{{ url_for('cart', cart_id=c.cart_id) }}">Cart {{ c.cart_id }}</a> <span class="tag {{ c.status }}">{{ c.status }}</span></td>
+      <td>{{ c.responsible }}</td>
+      <td class="num">{{ c.quantity }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">None in any cart.</p>
+  {% endif %}
+</section>
+
+{% if serialized %}
+<section class="card">
+  <h2>Every item</h2>
+  <p class="muted">Installed: {{ commodity.installed }} · Out with vendors: {{ '—' if commodity.out_with_vendors is none else commodity.out_with_vendors }}</p>
+  {% if assets %}
+  <table>
+    <tr><th>Asset</th><th>Serial</th><th>Where</th></tr>
+    {% for a in assets %}
+    <tr>
+      <td><a href="{{ url_for('asset', asset_id=a.id) }}">{{ tag_of(a.id) }}</a></td>
+      <td>{{ a.serial or '—' }}{% if a.condition == 'faulty' %} <span class="tag faulty">faulty</span>{% endif %}</td>
+      <td><span class="tag {{ a.status }}">{{ a.status|replace('_', ' ') }}</span>{% if a.location_path %}<br><span class="muted">{{ a.location_path }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">None on record.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if ops and may_catalogue %}
+<section class="card">
+  <details>
+    <summary>Edit name or unit</summary>
+    <form method="post" action="{{ url_for('commodity_rename', commodity_id=commodity.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="name" value="{{ commodity.name }}" aria-label="Name" required maxlength="80">
+      <input name="unit" value="{{ commodity.unit }}" aria-label="Unit" maxlength="20">
+      <button>Save</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

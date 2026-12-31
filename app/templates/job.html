@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Job · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block body %}
+{% set may_work = can('technician') %}
+<h1>Start a job</h1>
+{% if not may_work %}{{ cannot('technician') }}{% endif %}
+{% if not tickets.available and may_work %}
+<section class="card">
+  <h2>Start from the host</h2>
+  <form method="post" action="{{ url_for('job_from_host') }}" class="stack">
+    {{ csrf_field() }}
+    <div class="pair">
+      <label>Host <input name="host" placeholder="Scan its tag or serial" autocomplete="off" autofocus required></label>
+      <label>What the job is <input name="what" placeholder="Drive in bay 2 failing" autocomplete="off" required maxlength="120"></label>
+    </div>
+    <div><button>Start the job</button></div>
+  </form>
+  <p class="muted">For work with no ticket. What you record is kept against the host, and you finish the job here when it is done.</p>
+</section>
+{% endif %}
+
+<section class="card">
+  {% if not tickets.available %}<h2>Find a job by its number</h2>{% endif %}
+  <form method="post" class="row">
+    {{ csrf_field() }}
+    <input name="key" placeholder="Ticket number" aria-label="Ticket number" autocomplete="off"
+           autocapitalize="characters"{% if tickets.available %} autofocus{% endif %} required maxlength="40">
+    <button>Open</button>
+  </form>
+  {% if tickets.available %}
+  <p class="muted">Type or scan the ticket number. The job is looked up in {{ tickets.name }}.</p>
+  {% else %}
+  <p class="muted">No ticket system is connected. A number typed here finds a job already opened under it.</p>
+  {% endif %}
+</section>
+
+{% if mine %}
+<section class="card">
+  <h2>Your open jobs</h2>
+  <ul class="list">
+    {% for w in mine %}
+    <li><a href="{{ url_for('job_work', wo_id=w.id) }}">{{ w.external_key or 'Job ' ~ w.id }}</a>
+      <span class="muted">{{ w.title }}{% if w.asset_id %} · {{ tag_of(w.asset_id) }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Set up · rekskemma{% endblock %}
+{% block scanbar %}{% endblock %}
+{% block body %}
+<section class="card narrow">
+  <img class="login-logo" src="{{ url_for('static', filename='brand/rekskemma-stacked-fjord.svg') }}" alt="rekskemma" width="440" height="360">
+  <h1>Set up rekskemma</h1>
+  <p class="muted">Nobody has an account yet. Make the first one. It administers: it can add other people and change the rules.</p>
+  <form method="post" class="stack">
+    {{ csrf_field() }}
+    {% if needs_code %}
+    <label>Setup code <input name="code" autocomplete="off" autocapitalize="characters" required autofocus>
+      <small class="muted">Printed by the installer when it finished. It is also in the settings file on the server.</small></label>
+    {% endif %}
+    <label>Your name <input name="name" autocomplete="username" required maxlength="40" {{ 'autofocus' if not needs_code }}>
+      <small class="muted">Recorded against every change you make. It cannot be changed later.</small></label>
+    <label>Password <input name="password" type="password" autocomplete="new-password" required minlength="{{ minimum }}">
+      <small class="muted">At least {{ minimum }} characters. A few words together work well.</small></label>
+    <label>Password again <input name="again" type="password" autocomplete="new-password" required></label>
+    <fieldset>
+      <legend>How many people will use this?</legend>
+      <label class="choice"><input type="radio" name="people" value="team" required>
+        <span>More than one<small>A change to a server is decided by someone other than the person who made it</small></span></label>
+      <label class="choice"><input type="radio" name="people" value="one" required>
+        <span>Just me<small>You decide your own changes. You can switch this later, when others join</small></span></label>
+    </fieldset>
+    <button>Set up</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Models and part classes · rekskemma{% endblock %}
+{% block body %}
+{% set may_setup = can('engineer') %}
+<h1>Models and part classes</h1>
+{% if not may_setup %}{{ cannot('engineer') }}{% endif %}
+<p class="muted">A part class says what a part must be. A base model says how many of each class a kind of host should contain.</p>
+
+<section class="card">
+  <h2>Part classes</h2>
+  {% if classes %}
+  <ul class="list">
+    {% for c in classes %}
+    <li><strong>{{ c.name }}</strong><br><span class="muted">{{ c.members or 'No members yet' }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No part classes yet.</p>
+  {% endif %}
+  {% if may_setup %}
+  <form method="post" action="{{ url_for('setup_class') }}" class="row">
+    {{ csrf_field() }}
+    <input name="name" placeholder="New class, e.g. Memory 64GB" aria-label="Class name" required maxlength="80">
+    <button>Add class</button>
+  </form>
+  {% endif %}
+  {% if classes and serialized %}
+  <h3>Add a member</h3>
+  {% if may_setup %}
+  <form method="post" action="{{ url_for('setup_member') }}" class="row">
+    {{ csrf_field() }}
+    <select name="class_id" aria-label="Class">{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    <select name="commodity_id" aria-label="Commodity">{% for c in serialized %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    <button>Add</button>
+  </form>
+  {% endif %}
+  <p class="muted">Any member satisfies the class, so swapping one member for another is not a difference.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Base models</h2>
+  {% if bases %}
+  <ul class="list">
+    {% for b in bases %}
+    <li>
+      <strong>{{ b.commodity }}: {{ b.name }}</strong>
+      <span class="muted">{{ b.hosts }} host{{ '' if b.hosts == 1 else 's' }}{% if b.parent %} · from {{ b.parent }}{% endif %}</span>
+      <br><span class="muted">{{ b.requirements or 'No requirements yet' }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No base models yet.</p>
+  {% endif %}
+  {% if serialized %}
+  {% if may_setup %}
+  <form method="post" action="{{ url_for('setup_base') }}" class="row">
+    {{ csrf_field() }}
+    <select name="commodity_id" aria-label="Kind of host">{% for c in serialized %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    <input name="name" placeholder="New base, e.g. gen1" aria-label="Base name" required maxlength="80">
+    <button>Add base</button>
+  </form>
+  {% endif %}
+  {% endif %}
+  {% if bases and classes %}
+  <h3>Set a requirement</h3>
+  {% if may_setup %}
+  <form method="post" action="{{ url_for('setup_requirement') }}" class="row">
+    {{ csrf_field() }}
+    <select name="base_id" aria-label="Base model">{% for b in bases %}<option value="{{ b.id }}">{{ b.commodity }}: {{ b.name }}</option>{% endfor %}</select>
+    <select name="class_id" aria-label="Part class">{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    <input name="count" type="number" min="1" placeholder="Count" aria-label="Expected count" inputmode="numeric" required>
+    <button>Save</button>
+  </form>
+  {% endif %}
+  <p class="muted">A base that hosts already use cannot be edited. Make a new base instead, so the old expectation stays on record.</p>
+  {% endif %}
+</section>
+{% endblock %}

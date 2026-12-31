@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Groups · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block body %}
+<h1>Groups</h1>
+<section class="card">
+  <h2>Every new account would administer</h2>
+  <p class="notice"><strong>Not saved yet.</strong> {{ name or 'This group' }} would give Administration and take each new account. Every account made from now on would be an administrator of the whole installation.</p>
+  <p>If that is not what you want, go back and untick one of the two.</p>
+  <form method="post" action="{{ url_for('group_save') }}" class="row">
+    {{ csrf_field() }}
+    {% for key, value in fields %}<input type="hidden" name="{{ key }}" value="{{ value }}">
+    {% endfor %}
+    <input type="hidden" name="confirmed" value="yes">
+    <button>Save anyway</button>
+    <a href="{{ url_for('groups') }}">Back to Groups without saving</a>
+  </form>
+</section>
+{% endblock %}

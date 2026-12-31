@@ -1,0 +1,16 @@
+{# What was received against a work order and is not on it. Takes `off`. Draws nothing when it is empty. #}
+{% if off %}
+  <h3>Not on the order</h3>
+  <table>
+    <tr><th>Item</th><th class="num">Count</th><th>Why</th><th>Received</th></tr>
+    {% for r in off %}
+    <tr>
+      <td>{{ r.item }}{% if r.asset_id %} <a href="{{ url_for('asset', asset_id=r.asset_id) }}">{{ tag_of(r.asset_id) }}</a>{% endif %}</td>
+      <td class="num">{{ r.extra }}</td>
+      <td>{% if r.no_line %}<span class="tag unplanned">no line for it</span>{% else %}<span class="tag above">more than the order</span>{% endif %}</td>
+      <td class="muted">{{ r.actor }}{% if r.bin_id %} · <a href="{{ url_for('bin_page', bin_id=r.bin_id) }}">bin {{ '%06d' % r.bin_id }}</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted">Received all the same. Nothing is turned away at the door.</p>
+{% endif %}

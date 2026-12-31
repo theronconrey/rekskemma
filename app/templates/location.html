@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}{{ loc.name }} · rekskemma{% endblock %}
+{% block body %}
+{% set here = room_of('location', loc.id) %}
+{% set wanted_ops = ops %}
+{% set ops = ops and can('logistics', here if loc.kind != 'external' else none) %}
+<p class="crumb">{{ loc.path }}</p>
+<h1>{{ loc.name }} <span class="tag">{{ loc.kind }}</span>{% if loc.retired_at %} <span class="tag closed">retired</span>{% endif %}</h1>
+<p class="muted">{{ code('LOC', loc.id) }}{% if loc.parent_id %} · <a href="{{ url_for('location', loc_id=loc.parent_id) }}">Up one level</a>{% endif %}</p>
+
+{% if wanted_ops and not ops and not loc.retired_at %}{{ cannot('logistics', here) }}{% endif %}
+
+{% if loc.kind == 'room' %}
+<section class="card">
+  <h2>Data eradication</h2>
+  {% if loc.wipe_required %}
+  <p><span class="tag within">Required</span> A drive must be wiped, or destroyed with a witness, before it leaves this room.</p>
+  {% else %}
+  <p><span class="tag unplanned">Not required</span> A drive can leave this room without being wiped.</p>
+  {% endif %}
+  {% if is_admin and not loc.retired_at %}
+  <details>
+    <summary>Change the rule</summary>
+    <form method="post" action="{{ url_for('location_wipe', loc_id=loc.id) }}" class="stack">
+      {{ csrf_field() }}
+      {% if loc.wipe_required %}
+      <input type="hidden" name="required" value="no">
+      <p class="muted">Switch this off only where the room's owner does not require eradication, or does it for you. The change is recorded with your name.</p>
+      <label class="choice"><input type="checkbox" name="understood" value="yes" required> Drives will be able to leave {{ loc.name }} without being wiped.</label>
+      <div><button class="secondary">Stop requiring it in this room</button></div>
+      {% else %}
+      <input type="hidden" name="required" value="yes">
+      <p class="muted">From now on a drive needs a recorded wipe, or a witnessed destruction, before it leaves. The change is recorded with your name.</p>
+      <div><button>Require it in this room</button></div>
+      {% endif %}
+    </form>
+  </details>
+  {% else %}
+  <p class="muted">An administrator sets this, per room.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if loc.kind != 'shelf' %}
+<section class="card">
+  <h2>Inside this {{ loc.kind }}</h2>
+  {% if children %}
+  <ul class="list">
+    {% for c in children %}
+    <li><a href="{{ url_for('location', loc_id=c.id) }}">{{ c.name }}</a> <span class="tag">{{ c.kind }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing here yet.</p>
+  {% endif %}
+  {% if ops and not loc.retired_at %}
+  <form method="post" action="{{ url_for('location_child', loc_id=loc.id) }}" class="row">
+    {{ csrf_field() }}
+    <select name="kind" aria-label="Kind">
+      {% for k in child_kinds %}<option value="{{ k }}">{{ k|capitalize }}</option>{% endfor %}
+    </select>
+    <input name="name" aria-label="Name" placeholder="Name" required maxlength="80">
+    <button>Add</button>
+  </form>
+  {% endif %}
+</section>
+{% else %}
+<section class="card">
+  <h2>Bins on this shelf</h2>
+  {% if bins %}
+  <table>
+    <tr><th>Bin</th><th>Position</th><th>Holds</th><th class="num">Qty</th></tr>
+    {% for b in bins %}
+    <tr>
+      <td><a href="{{ url_for('bin_page', bin_id=b.id) }}">{{ '%06d' % b.id }}</a></td>
+      <td>{{ b.position or '' }}</td>
+      <td>{{ b.commodity or '—' }}</td>
+      <td class="num">{{ b.quantity }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if ops %}
+  <form method="post" action="{{ url_for('label_shelf_bins', loc_id=loc.id) }}">
+    {{ csrf_field() }}<button class="secondary">Print labels for all {{ bins|length }} bins</button>
+  </form>
+  {% endif %}
+  {% else %}
+  <p class="muted">No bins yet.</p>
+  {% endif %}
+  {% if ops and not loc.retired_at %}
+  <form method="post" action="{{ url_for('location_bins', loc_id=loc.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="count" type="number" min="1" max="200" value="1" aria-label="How many bins" inputmode="numeric">
+    <button>Add bins</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Stock here</h2>
+  {% if stock %}
+  <table>
+    <tr><th>Commodity</th><th class="num">Qty</th><th class="num">Bins</th></tr>
+    {% for s in stock %}
+    <tr>
+      <td><a href="{{ url_for('commodity', commodity_id=s.id) }}">{{ s.name }}</a></td>
+      <td class="num">{{ s.quantity }} {{ s.unit }}</td>
+      <td class="num">{{ s.bins }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No stock here.</p>
+  {% endif %}
+</section>
+
+{% if ops and not loc.retired_at %}
+<section class="card">
+  <form method="post" action="{{ url_for('label_location', loc_id=loc.id) }}">
+    {{ csrf_field() }}<button class="secondary">Print location label</button>
+  </form>
+  <details>
+    <summary>Rename</summary>
+    <form method="post" action="{{ url_for('location_rename', loc_id=loc.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="name" value="{{ loc.name }}" aria-label="New name" required maxlength="80">
+      <button>Rename</button>
+    </form>
+  </details>
+  {% if loc.parent_id %}
+  <details>
+    <summary>Move to a different parent</summary>
+    <p class="muted">Everything inside moves with it. Labels stay valid.</p>
+    <form method="post" action="{{ url_for('location_move', loc_id=loc.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="code" aria-label="New parent location code" placeholder="Scan the new parent location" autocomplete="off" required>
+      <button>Move</button>
+    </form>
+  </details>
+  {% endif %}
+  <details>
+    <summary>Retire</summary>
+    <p class="muted">Only possible when nothing active is left inside.</p>
+    <form method="post" action="{{ url_for('location_retire', loc_id=loc.id) }}">
+      {{ csrf_field() }}<button class="danger">Retire this {{ loc.kind }}</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

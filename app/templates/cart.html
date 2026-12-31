@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% from "_shape.html" import next_step, other_changes, change %}
+{% block title %}Cart {{ cart.id }} · rekskemma{% endblock %}
+
+{# Each form is written once. `button` is the class of its button: none for the next
+   step, "secondary" under Other changes. #}
+{% macro pick_form(button='') %}
+  <form method="post" action="{{ url_for('cart_pick', cart_id=cart.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="code" placeholder="Scan the bin" aria-label="Bin code" autocomplete="off" required>
+    <input name="qty" type="number" min="1" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+    <button{% if button %} class="{{ button }}"{% endif %}>Pick</button>
+  </form>
+{% endmacro %}
+
+{% macro use_form(button='') %}
+  <form method="post" action="{{ url_for('cart_use', cart_id=cart.id) }}" class="row">
+    {{ csrf_field() }}
+    <select name="commodity_id" aria-label="Commodity">
+      {% for l in loose %}<option value="{{ l.commodity_id }}">{{ l.name }} ({{ l.quantity }})</option>{% endfor %}
+    </select>
+    <input name="qty" type="number" min="1" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+    <input name="note" placeholder="Note (optional)" aria-label="Note" maxlength="200">
+    <button{% if button %} class="{{ button }}"{% endif %}>Record use</button>
+  </form>
+  <p class="muted">Used stock leaves the inventory. The note is kept in the history.</p>
+{% endmacro %}
+
+{% macro stage_form(button='') %}
+  <form method="post" action="{{ url_for('cart_stage', cart_id=cart.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="staged_for" list="people" placeholder="For (optional)" aria-label="Stage for" maxlength="40" autocomplete="off">
+    <datalist id="people">{% for p in people %}<option value="{{ p }}">{% endfor %}</datalist>
+    <select name="destination_id" aria-label="Destination room">
+      <option value="">No destination</option>
+      {% for r in rooms %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+    </select>
+    <button{% if button %} class="{{ button }}"{% endif %}>Stage</button>
+  </form>
+  <p class="muted">Leave "For" blank to let anyone claim it. You stay responsible until it is claimed, and you can take it back at any time.</p>
+{% endmacro %}
+
+{% block body %}
+{% set may_cart = can('logistics technician') %}
+{% set working = cart.status == 'open' and mine and may_cart %}
+{# The next step: the first line that fits, and that this person is offered today. #}
+{% set step = 'claim' if can_claim and may_cart
+         else 'pick' if working and not lines
+         else 'use' if working and not ops and loose
+         else 'stage' if working and ops
+         else none %}
+
+{# What it is #}
+<h1>Cart {{ cart.id }} <span class="tag {{ cart.status }}">{{ cart.status }}</span></h1>
+<p class="muted">
+  {{ code('CART', cart.id) }} · responsible: <strong>{{ cart.responsible }}</strong>{% if mine %} (you){% endif %}
+  {% if work %}<br>Kit for <a href="{{ url_for('work_order', wo_id=work.id) }}">work order {{ work.id }}</a>: {{ work.title }}{% endif %}
+  {% if cart.status == 'staged' %}<br>Staged for {{ cart.staged_for or 'anyone' }}{% if cart.destination %}, headed for {{ cart.destination }}{% endif %}. Contents are frozen until it is claimed.{% endif %}
+</p>
+
+{# The next step, or the Read only notice in its place #}
+{% if not may_cart and cart.status != 'closed' %}{{ cannot('logistics technician') }}{% endif %}
+{% if step == 'claim' %}
+{% call next_step('Take this cart back' if mine else 'Claim this cart') %}
+  <form method="post" action="{{ url_for('cart_claim', cart_id=cart.id) }}">
+    {{ csrf_field() }}
+    <button>{{ 'Take this cart back' if mine else 'Claim this cart' }}</button>
+  </form>
+  {% if not mine %}<p class="muted">Check the contents below first. Claiming makes you responsible for them.</p>{% endif %}
+{% endcall %}
+{% elif step == 'pick' %}
+{% call next_step('Pick from a bin') %}{{ pick_form() }}{% endcall %}
+{% elif step == 'use' %}
+{% call next_step('Use on a job') %}{{ use_form() }}{% endcall %}
+{% elif step == 'stage' %}
+{% call next_step('Hand over') %}{{ stage_form() }}{% endcall %}
+{% endif %}
+
+{# What is in it #}
+<section class="card">
+  <h2>Contents</h2>
+  {% if lines %}
+  <table>
+    <tr><th>Commodity</th><th class="num">Qty</th></tr>
+    {% for l in lines %}
+    <tr>
+      <td><a href="{{ url_for('commodity', commodity_id=l.commodity_id) }}">{{ l.name }}</a></td>
+      <td class="num">{{ l.quantity }}{% if l.tracking != 'serialized' %} {{ l.unit }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">This cart is empty.</p>
+  {% endif %}
+  {% if assets %}
+  <h3>Serialized items</h3>
+  <table>
+    <tr><th>Asset</th><th>Item</th><th>Condition</th></tr>
+    {% for a in assets %}
+    <tr>
+      <td><a href="{{ url_for('asset', asset_id=a.id) }}">{{ tag_of(a.id) }}</a></td>
+      <td>{{ a.commodity }}<br><span class="muted">{{ a.serial or 'no serial' }}</span></td>
+      <td><span class="tag {{ a.condition }}">{{ a.condition }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if cart.status == 'open' and mine %}<p class="muted">Open an item to install it or put it in a bin.</p>{% endif %}
+  {% endif %}
+</section>
+
+{# Other changes: everything else this person is offered, each behind one line #}
+{% call other_changes() %}
+  {% if working %}
+  {% if step != 'pick' %}
+  {% call change('Pick from a bin') %}{{ pick_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% call change('Add a serialized item') %}
+  <form method="post" action="{{ url_for('cart_add_asset', cart_id=cart.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="code" placeholder="Scan the asset tag" aria-label="Asset tag" autocomplete="off" required>
+    <button class="secondary">Add</button>
+  </form>
+  {% endcall %}
+  {% if loose %}
+  {% call change('Put away into a bin') %}
+  <form method="post" action="{{ url_for('cart_put', cart_id=cart.id) }}" class="row">
+    {{ csrf_field() }}
+    <select name="commodity_id" aria-label="Commodity">
+      {% for l in loose %}<option value="{{ l.commodity_id }}">{{ l.name }} ({{ l.quantity }})</option>{% endfor %}
+    </select>
+    <input name="code" placeholder="Scan the bin" aria-label="Bin code" autocomplete="off" required>
+    <input name="qty" type="number" min="1" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+    <button class="secondary">Put away</button>
+  </form>
+  {% endcall %}
+  {% if not ops and step != 'use' %}
+  {% call change('Use on a job') %}{{ use_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% endif %}
+  {% if step != 'stage' %}
+  {% call change('Hand over') %}{{ stage_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% if not lines %}
+  {% call change('Close this empty cart') %}
+  <form method="post" action="{{ url_for('cart_close', cart_id=cart.id) }}">
+    {{ csrf_field() }}<button class="secondary">Close this empty cart</button>
+  </form>
+  {% endcall %}
+  {% endif %}
+  {% endif %}
+  {% call change('Print cart label') %}
+  <form method="post" action="{{ url_for('label_cart', cart_id=cart.id) }}">
+    {{ csrf_field() }}<button class="secondary">Print cart label</button>
+  </form>
+  {% endcall %}
+{% endcall %}
+
+{# History #}
+<section class="card">
+  <h2>History</h2>
+  {% include "_history.html" %}
+</section>
+{% endblock %}

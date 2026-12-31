@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% from "_shape.html" import next_step, other_changes, change %}
+{% block title %}{{ wo.title }} · rekskemma{% endblock %}
+{% set working = current_work and current_work.id == wo.id %}
+{# Closing is written once. `button` is the class of its button: none for the next step,
+   "danger" under Other changes. #}
+{% macro close_form(button='') %}
+    <form method="post" action="{{ url_for('work_close', wo_id=wo.id) }}" class="stack">
+      {{ csrf_field() }}
+      <label>Outcome
+        <select name="outcome">
+          <option value="done">Done</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </label>
+      <label class="choice"><input type="checkbox" name="force" value="1">
+        <span>Close even if something is outstanding<small>What was still open is written to the history.</small></span></label>
+      <button{% if button %} class="{{ button }}"{% endif %}>Close work order</button>
+    </form>
+{% endmacro %}
+
+{% macro start_form(button='') %}
+  <form method="post" action="{{ url_for('work_start', wo_id=wo.id) }}">{{ csrf_field() }}<button{% if button %} class="{{ button }}"{% endif %}>Work on this</button></form>
+  <p class="muted">Then everything you scan is recorded under it, and carts you open become its kit.</p>
+{% endmacro %}
+
+{% block body %}
+{% set may_any = can(ANY_FUNCTION) %}
+{# The next step: the first line that fits, and that this person is allowed. #}
+{% set step = none if not active or not may_any
+         else 'start' if not working
+         else 'close' if not blockers
+         else none %}
+{# The page keeps to four second-level headings: of what it needs, what it builds and
+   what is held, the first one shown has the card's heading and the rest sit under it. #}
+{% set second = 'h3' if progress else 'h2' %}
+{% set third = 'h3' if progress or targets else 'h2' %}
+
+{# What it is #}
+<h1>{{ wo.title }} <span class="tag {{ wo.state }}">{{ wo.state|replace('_', ' ') }}</span></h1>
+<p class="muted">
+  {{ WORK_KINDS[wo.kind] }} · {{ code('WO', wo.id) }} · opened by {{ wo.opened_by }}
+  {% if wo.external_key %}<br>Ticket: {% if wo.external_url %}<a href="{{ wo.external_url }}" rel="noopener">{{ wo.external_system }} {{ wo.external_key }}</a>{% else %}{{ wo.external_system }} {{ wo.external_key }}{% endif %}{% endif %}
+  {% if wo.asset_id %}<br>About <a href="{{ url_for('asset', asset_id=wo.asset_id) }}">{{ wo.asset_commodity }} {{ tag_of(wo.asset_id) }}</a>{% endif %}
+  {% if wo.closed_by %}<br>Closed by {{ wo.closed_by }}{% endif %}
+  {% if active and wo.kind in ('receiving', 'project') %}<br><a href="{{ url_for('receive_order', wo_id=wo.id) }}">Receive against this</a>{% endif %}
+</p>
+{% if active and working %}
+<p><strong>You are working on this.</strong> Everything you scan is recorded under it.</p>
+{% endif %}
+
+{# The next step, or the Read only notice in its place #}
+{% if active and not may_any %}{{ cannot(ANY_FUNCTION) }}{% endif %}
+{% if step == 'start' %}
+{% call next_step('Work on this') %}{{ start_form() }}{% endcall %}
+{% elif step == 'close' %}
+{% call next_step('Close work order') %}{{ close_form() }}{% endcall %}
+{% endif %}
+
+{# What is in it: what it needs, what it builds (each row with its own Link), what is held #}
+{% if progress or targets or held or held_assets or carts or off %}
+<section class="card">
+  {% if progress %}
+  <h2>What it needs</h2>
+  <table>
+    <tr><th>Item</th><th class="num">Needed</th><th class="num">Installed</th><th class="num">Short</th></tr>
+    {% for p in progress %}
+    <tr>
+      <td>{{ p.item }}</td>
+      <td class="num">{{ p.needed }}</td>
+      <td class="num">{{ p.installed }}</td>
+      <td class="num">{% if p.shortfall %}<span class="tag below">{{ p.shortfall }}</span>{% else %}0{% endif %}</td>
+    </tr>
+    <tr class="sub"><td colspan="4" class="muted">received {{ p.received }} · held {{ p.reserved_in_stock }} · kitted {{ p.kitted }} · staged {{ p.staged }} · claimed {{ p.claimed }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted">Counted from scans. Short is what is needed and is not held, in a cart or installed.</p>
+  {% include "_not_on_order.html" %}
+  {% endif %}
+
+  {% if targets %}
+  <{{ second }}>What it builds</{{ second }}>
+  <ul class="list">
+    {% for t in targets %}
+    <li>
+      {% if t.asset_id %}<a href="{{ url_for('asset', asset_id=t.asset_id) }}">{{ tag_of(t.asset_id) }}</a>{% else %}Host not yet received{% endif %}
+      <span class="tag {{ t.stage }}">{{ t.stage }}</span>
+      <br><span class="muted">{{ t.base or 'no base model' }}{% if t.path %} · {{ t.path }}{% endif %}</span>
+      {% if active and not t.asset_id %}
+{% if may_any %}
+      <form method="post" action="{{ url_for('target_assign', target_id=t.target_id) }}" class="row">
+        {{ csrf_field() }}
+        <input name="code" placeholder="Scan the host's asset tag" aria-label="Asset tag" autocomplete="off" required>
+        <button class="secondary">Link</button>
+      </form>
+{% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">Verified means installed and within its expected contents.</p>
+  {% endif %}
+
+  {% if held or held_assets or carts %}
+  <{{ third }}>Held and in carts</{{ third }}>
+  {% for h in held %}
+  <p>{{ h.quantity }} {{ h.name }} held in <a href="{{ url_for('bin_page', bin_id=h.bin_id) }}">bin {{ '%06d' % h.bin_id }}</a></p>
+  {% endfor %}
+  {% if held_assets %}<p>{{ held_assets }} serialized item{{ '' if held_assets == 1 else 's' }} held</p>{% endif %}
+  {% for c in carts %}
+  <p><a href="{{ url_for('cart', cart_id=c.id) }}">Cart {{ c.id }}</a> <span class="tag {{ c.status }}">{{ c.status }}</span> <span class="muted">{{ c.item_count }} item{{ '' if c.item_count == 1 else 's' }} · {{ c.responsible }}</span></p>
+  {% endfor %}
+  {% endif %}
+  {# With no lines, what came that is not on the order goes last in the card. #}
+  {% if not progress %}{% include "_not_on_order.html" %}{% endif %}
+</section>
+{% endif %}
+
+{% if active %}
+<section class="card">
+  <h2>Before it can close</h2>
+  {% if blockers %}
+  <ul>
+    {% for b in blockers %}<li>{{ b }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p>Nothing is outstanding. It can be closed as done.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{# Other changes: everything else this person is offered, each behind one line #}
+{% call other_changes() %}
+  {% if active %}
+  {% if working %}
+  {% call change('Stop working on this') %}
+  <form method="post" action="{{ url_for('work_stop') }}">{{ csrf_field() }}<button class="secondary">Stop working on this</button></form>
+  {% endcall %}
+  {% elif step != 'start' %}
+  {% call change('Work on this') %}{{ start_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% if may_any %}
+  {% call change('Add something it needs') %}
+    <form method="post" action="{{ url_for('work_line', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      <select name="item" aria-label="What is needed">
+        <optgroup label="Part classes (any equivalent part)">
+          {% for c in classes %}<option value="p:{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Exact commodities">
+          {% for c in commodities %}<option value="c:{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </optgroup>
+      </select>
+      <input name="qty" type="number" min="1" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+      <button class="secondary">Add</button>
+    </form>
+  {% endcall %}
+  {% call change('Add a host it builds') %}
+    <form method="post" action="{{ url_for('work_target', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      <select name="base_id" aria-label="Base model">
+        <option value="">No base model</option>
+        {% for b in bases %}<option value="{{ b.id }}">{{ b.commodity }}: {{ b.name }}</option>{% endfor %}
+      </select>
+      <input name="code" placeholder="Scan where it goes (optional)" aria-label="Location code" autocomplete="off">
+      <button class="secondary">Add</button>
+    </form>
+  {% endcall %}
+  {% call change('Hold stock for it') %}
+    <p class="muted">Stock received while working on a project is held automatically. Use this for stock already on the shelf.</p>
+    <form method="post" action="{{ url_for('work_reserve', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="code" placeholder="Scan a bin or an asset tag" aria-label="Bin or asset code" autocomplete="off" required>
+      <input name="qty" type="number" min="1" placeholder="Qty (bins)" aria-label="Quantity" inputmode="numeric">
+      <button class="secondary">Hold</button>
+    </form>
+  {% endcall %}
+  {% call change('Borrow from other work') %}
+    <p class="muted">Needs approval from someone other than you. The loan shows as a shortfall on the work it came from.</p>
+    <form method="post" action="{{ url_for('work_borrow', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="code" placeholder="Scan a bin or an asset tag" aria-label="Bin or asset code" autocomplete="off" required>
+      <input name="from_wo" type="number" min="1" placeholder="From work order (bins)" aria-label="Lending work order" inputmode="numeric">
+      <input name="qty" type="number" min="1" placeholder="Qty (bins)" aria-label="Quantity" inputmode="numeric">
+      <input name="approver" placeholder="Approved by" aria-label="Approved by" required maxlength="40">
+      <button class="secondary">Borrow</button>
+    </form>
+  {% endcall %}
+  {% call change('Pair with a ticket') %}
+    <form method="post" action="{{ url_for('work_link', wo_id=wo.id) }}" class="row">
+      {{ csrf_field() }}
+      <input name="system" value="{{ wo.external_system or '' }}" placeholder="System, e.g. jira" aria-label="Ticket system" required maxlength="30">
+      <input name="key" value="{{ wo.external_key or '' }}" placeholder="Key" aria-label="Ticket key" required maxlength="40">
+      <input name="url" value="{{ wo.external_url or '' }}" placeholder="Link (optional)" aria-label="Ticket link" maxlength="300">
+      <button class="secondary">Save</button>
+    </form>
+  {% endcall %}
+  {% if step != 'close' %}
+  {% call change('Close it') %}{{ close_form('danger') }}{% endcall %}
+  {% endif %}
+  {% endif %}
+  {% endif %}
+{% endcall %}
+
+{# History #}
+<section class="card">
+  <details>
+    <summary>Everything done under it</summary>
+    {% include "_history.html" %}
+  </details>
+</section>
+{% endblock %}

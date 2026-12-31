@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_shape.html" import next_step, other_changes, change %}
+{% block title %}Receive: {{ wo.title }} · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% set working = current_work and current_work.id == wo.id %}
+
+{% block body %}
+{% set may = can('logistics') %}
+{# What it is #}
+<p class="crumb"><a href="{{ url_for('receive') }}">Receive</a></p>
+<h1>{{ wo.title }} <span class="tag {{ wo.state }}">{{ wo.state|replace('_', ' ') }}</span></h1>
+<p class="muted">
+  {{ WORK_KINDS[wo.kind] }} · <a href="{{ url_for('work_order', wo_id=wo.id) }}">Work order {{ code('WO', wo.id) }}</a> · opened by {{ wo.opened_by }}
+  {% if wo.external_key %}<br>Ticket: {% if wo.external_url %}<a href="{{ wo.external_url }}" rel="noopener">{{ wo.external_system }} {{ wo.external_key }}</a>{% else %}{{ wo.external_system }} {{ wo.external_key }}{% endif %}{% endif %}
+  {% if wo.kind == 'project' and active %}<br>What is received here is held for this project.{% endif %}
+</p>
+{% if not active %}
+<p class="notice"><strong>This work order is {{ wo.state }}.</strong> Nothing can be received against it. <a href="{{ url_for('work_order', wo_id=wo.id) }}">See the work order</a>.</p>
+{% elif working %}
+<p><strong>You are working on this.</strong> Everything you receive is recorded under it.</p>
+{% endif %}
+
+{# The next step, or the Read only notice in its place #}
+{% if active and not may %}{{ cannot('logistics') }}{% endif %}
+{% if active and may %}
+{% call next_step('Receive an item') %}
+  <form method="post" action="{{ url_for('receive_item', wo_id=wo.id) }}" class="stack">
+    {{ csrf_field() }}
+    <input type="hidden" name="shown" value="{{ chosen.id if chosen else '' }}">
+    <label>What it is
+      <select name="item" required data-submit-on-change>
+        <option value="">Choose…</option>
+        {% if listed %}
+        <optgroup label="On the order">
+          {% for c in listed %}<option value="{{ c.id }}"{% if chosen and chosen.id == c.id %} selected{% endif %}>{{ c.name }}{% if c.class %} ({{ c.class }}){% endif %}</option>{% endfor %}
+        </optgroup>
+        {% endif %}
+        <optgroup label="{{ 'Not on the order' if listed else 'Everything' }}">
+          {% for c in others %}<option value="{{ c.id }}"{% if chosen and chosen.id == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    {% if not chosen %}
+    <div><button name="choose" value="1">Choose</button></div>
+    {% else %}
+    <label>The bin it goes in
+      <input name="code" list="bins-that-take-it" value="{{ code('BIN', kept) if kept else '' }}" placeholder="Scan the bin, or pick one" autocomplete="off" required{% if not kept %} autofocus{% endif %}>
+    </label>
+    <datalist id="bins-that-take-it">
+      {% for b in bins %}<option value="{{ code('BIN', b.id) }}">{{ b.path }}{% if b.position %} · position {{ b.position }}{% endif %} · {{ 'holds ' ~ b.quantity if b.quantity else 'empty' }}</option>{% endfor %}
+    </datalist>
+    {% if chosen.tracking == 'serialized' %}
+    <div class="pair">
+      <label>Serial <input name="serial" placeholder="Scan the maker's serial" autocomplete="off" maxlength="80"{% if kept %} autofocus{% endif %}></label>
+      <label>Asset tag <input name="tag" placeholder="Its asset tag, if it has one" autocomplete="off" maxlength="40"></label>
+    </div>
+    {% else %}
+    <label>Quantity <input name="qty" type="number" min="1" inputmode="numeric" required{% if kept %} autofocus{% endif %}></label>
+    {% endif %}
+    <div><button>Receive</button> <button class="secondary" name="choose" value="1" formnovalidate>Change what it is</button></div>
+    {% endif %}
+  </form>
+  {% if not chosen %}
+  <p class="muted">Choose what arrived. What the order lists comes first. Anything else can be received too.</p>
+  {% elif not bins %}
+  <p class="muted">No bin can take this: none holds it and none is empty, in a room where you hold field logistics.</p>
+  {% else %}
+  <p class="muted">A bin holds one type. The bins offered already hold this, or are empty.{% if chosen.tracking == 'serialized' %} An item that already carries a tag keeps it. Without one it is given a tag.{% endif %}</p>
+  {% endif %}
+{% endcall %}
+{% endif %}
+
+{# What is in it: what is due, and what came that is not on the order #}
+<section class="card">
+  <h2>What is due</h2>
+  {% if due %}
+  <table>
+    <tr><th>Item</th><th class="num">Needed</th><th class="num">Received</th><th class="num">Still to come</th></tr>
+    {% for d in due %}
+    <tr>
+      <td>{{ d.item }}</td>
+      <td class="num">{{ d.needed }}</td>
+      <td class="num">{{ d.received }}</td>
+      <td class="num">{% if d.to_come %}<span class="tag below">{{ d.to_come }}</span>{% else %}0{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">This order lists nothing. Whatever arrives is received all the same.</p>
+  {% endif %}
+  {% include "_not_on_order.html" %}
+</section>
+
+{# Other changes #}
+{% if active and may %}
+{% call other_changes() %}
+  {% call change('Done here') %}
+  <form method="post" action="{{ url_for('receive_done', wo_id=wo.id) }}">{{ csrf_field() }}<button class="secondary">Done here</button></form>
+  <p class="muted">Stops working on this order and goes back to the start. The order stays open.</p>
+  {% endcall %}
+{% endcall %}
+{% endif %}
+{% endblock %}

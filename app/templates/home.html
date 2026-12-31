@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="card">
+  <h2>Open work</h2>
+  {% if work %}
+  <ul class="list">
+    {% for w in work %}
+    <li>
+      <a href="{{ url_for('work_order', wo_id=w.id) }}">{{ w.title }}</a>
+      <span class="tag">{{ WORK_KINDS[w.kind] }}</span>
+      <span class="muted">{% if w.external_key %}{{ w.external_key }}{% else %}work order {{ w.id }}{% endif %}{% if current_work and current_work.id == w.id %} · you are working on this{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No work is open.</p>
+  {% endif %}
+  <p><a href="{{ url_for('work') }}">All work, or open a new work order</a></p>
+</section>
+
+<section class="card">
+  <h2>My carts</h2>
+  {% if mine %}
+  <ul class="list">
+    {% for c in mine %}
+    <li>
+      <a href="{{ url_for('cart', cart_id=c.id) }}">Cart {{ c.id }}</a>
+      <span class="tag {{ c.status }}">{{ c.status }}</span>
+      <span class="muted">{{ c.item_count }} item{{ '' if c.item_count == 1 else 's' }}{% if c.status == 'staged' %} · for {{ c.staged_for or 'anyone' }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">You have no open carts.</p>
+  {% endif %}
+  {% if can('logistics technician') %}
+  <form method="post" action="{{ url_for('cart_open') }}">{{ csrf_field() }}<button>Open a new cart</button></form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Staged carts I can claim</h2>
+  {% if claimable %}
+  <ul class="list">
+    {% for c in claimable %}
+    <li>
+      <a href="{{ url_for('cart', cart_id=c.id) }}">Cart {{ c.id }}</a>
+      <span class="muted">from {{ c.responsible }} · {{ c.item_count }} item{{ '' if c.item_count == 1 else 's' }}{% if c.destination %} · headed for {{ c.destination }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing is waiting for you.</p>
+  {% endif %}
+</section>
+
+{% if ops and drifting %}
+<section class="card">
+  <h2>Hosts outside their expected contents</h2>
+  <ul class="list">
+    {% for d in drifting %}
+    <li>
+      <a href="{{ url_for('asset', asset_id=d.asset_id) }}">{{ d.commodity }} {{ tag_of(d.asset_id) }}</a>
+      <span class="muted">{{ d.points }} difference{{ '' if d.points == 1 else 's' }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">A difference is not an error. Open a host to restore it or approve the change.</p>
+</section>
+{% endif %}
+{% endblock %}

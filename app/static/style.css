@@ -1,0 +1,372 @@
+/* Colours are the Fjord brand tokens from branding/brand/tokens.json, light theme.
+   Fjord navy leads; copper is an accent for links and focus, never a status colour. */
+:root {
+  --bg: #f8f5ef;          /* parchment */
+  --card: #ffffff;
+  --ink: #132f43;         /* fjord */
+  --muted: #50636f;       /* slate */
+  --line: #d4dce0;        /* mist */
+  --accent: #132f43;      /* primary actions */
+  --accent-ink: #ffffff;
+  --link: #985232;        /* copper deep: 5.4:1 on parchment */
+  --focus: #985232;
+  --ok-bg: #e3f4e8;
+  --ok-ink: #14532d;
+  --err-bg: #fde7e7;
+  --err-ink: #8a1c1c;
+  --warn-bg: #fff3d6;
+  --warn-ink: #6b4a00;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--link); }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 1rem;
+  background: var(--ink);
+  color: #fff;
+}
+header a { color: #fff; text-decoration: none; }
+header .brand { display: flex; align-items: center; }
+header .brand img { display: block; height: 34px; width: auto; }
+header nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; flex: 1; }
+header nav a { padding: 0.35rem 0; }
+header nav a:hover { text-decoration: underline; }
+header .who { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0 auto; font-size: 0.9rem; }
+header .who form { margin: 0; }
+
+.scan {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #e6eaf0;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.scan input { flex: 1; font-size: 1.1rem; }
+
+main { max-width: 46rem; margin: 0 auto; padding: 1rem; }
+
+h1 { font-size: 1.5rem; margin: 0.25rem 0 0.25rem; }
+h2 { font-size: 1.05rem; margin: 0 0 0.6rem; }
+p { margin: 0.4rem 0; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+.card.narrow { max-width: 24rem; margin: 2rem auto; }
+.card.figure { text-align: center; }
+.big { font-size: 3rem; font-weight: 700; line-height: 1.1; margin: 0; }
+
+.muted { color: var(--muted); font-size: 0.92rem; }
+.crumb { color: var(--muted); font-size: 0.92rem; margin: 0; }
+
+input, select, button {
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #9aa5b1;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+input:focus, select:focus, button:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+header a:focus-visible, header button:focus-visible { outline-color: #e5a57d; }   /* copper light, on navy */
+
+button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+button.secondary { background: #fff; color: var(--accent); }
+button.danger { background: #fff; color: var(--err-ink); border-color: var(--err-ink); }
+button.link {
+  background: none; border: none; color: #fff; text-decoration: underline;
+  min-height: 0; padding: 0; font-weight: 400;
+}
+
+form { margin: 0.6rem 0 0; }
+form.row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+form.row input, form.row select { flex: 1 1 9rem; min-width: 0; }
+form.row input[type="number"] { flex: 0 1 6rem; }
+form.stack { display: grid; gap: 0.75rem; }
+form.stack label { display: grid; gap: 0.25rem; font-weight: 600; }
+form.stack fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.8rem; margin: 0; }
+form.stack legend { font-weight: 600; padding: 0 0.3rem; }
+form.stack label.choice { display: flex; align-items: flex-start; gap: 0.6rem; font-weight: 400; padding: 0.4rem 0; }
+form.stack label.choice input { min-height: 0; width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; flex: none; }
+form.stack label.choice small { display: block; color: var(--muted); }
+
+details { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
+.card > details:first-child { margin-top: 0; border-top: none; padding-top: 0; }
+summary { cursor: pointer; font-weight: 600; color: var(--link); padding: 0.3rem 0; }
+
+ul.list { list-style: none; padding: 0; margin: 0; }
+ul.list li { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+ul.list li:last-child { border-bottom: none; }
+ul.list a { font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+table.history td.when, table.history td.who { white-space: nowrap; color: var(--muted); font-size: 0.88rem; }
+
+.tag {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #e6eaf0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.tag.open { background: var(--ok-bg); color: var(--ok-ink); }
+.tag.staged { background: var(--warn-bg); color: var(--warn-ink); }
+.tag.closed { background: #e6eaf0; color: var(--muted); }
+
+.flash { padding: 0.7rem 0.9rem; border-radius: 6px; font-weight: 600; }
+.flash.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.flash.error { background: var(--err-bg); color: var(--err-ink); }
+
+/* On-screen codes: black on white with a quiet zone, whatever the theme. */
+.qr { display: inline-block; background: #fff; padding: 0.5rem; }
+.qr svg { display: block; width: 11rem; height: 11rem; }
+
+pre.zpl {
+  background: #16202b; color: #e6eaf0; padding: 0.8rem; border-radius: 6px;
+  white-space: pre-wrap; word-break: break-all; font-size: 0.85rem;
+}
+
+@media (max-width: 40rem) {
+  /* Brand and sign-out on the first row, navigation on its own row. */
+  header nav { order: 3; flex-basis: 100%; gap: 0.25rem 1.5rem; }
+}
+@media (max-width: 30rem) {
+  table.history td.who { display: none; }
+}
+/* What is installed in a host. On a narrow screen the tag and serial go under the
+   item, so the column that says how each row stands is never pushed off the side. */
+table.contents .tight { display: none; }
+table.contents .tag { white-space: normal; }
+@media (max-width: 40rem) {
+  table.contents .roomy { display: none; }
+  table.contents .tight { display: block; font-size: 0.85rem; }
+}
+
+/* States for assets, expected contents and work. */
+.tag.within, .tag.verified, .tag.done, .tag.approved, .tag.new, .tag.tested, .tag.in_stock { background: var(--ok-bg); color: var(--ok-ink); }
+.tag.below, .tag.above, .tag.faulty, .tag.rejected, .tag.cancelled { background: var(--err-bg); color: var(--err-ink); }
+.tag.unplanned, .tag.new_model, .tag.proposed, .tag.in_progress, .tag.in_cart, .tag.out, .tag.received, .tag.installed { background: var(--warn-bg); color: var(--warn-ink); }
+
+.workband {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  background: var(--warn-bg); color: var(--warn-ink);
+  padding: 0.45rem 1rem; font-weight: 600; font-size: 0.92rem;
+}
+.workband a { color: inherit; }
+.workband form { margin: 0; }
+
+.change { border-top: 1px solid var(--line); margin-top: 0.75rem; padding-top: 0.6rem; }
+.change p { margin: 0.2rem 0; }
+.buttons { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
+.buttons form { margin: 0; }
+h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
+ul.list li form.row { margin-top: 0.5rem; }
+.workband button.link { color: inherit; }
+tr:has(+ tr.sub) td { border-bottom: none; padding-bottom: 0; }
+tr.sub td { padding-top: 0.1rem; font-size: 0.88rem; }
+
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: 0.5rem 0.7rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: end; }
+.pair .end { display: flex; }
+.pair .end button { width: 100%; }
+@media (max-width: 40rem) { .pair { grid-template-columns: 1fr; } }
+
+/* Review decisions: one block per difference, one choice per line. */
+fieldset.difference { border: 1px solid var(--line, #d5d8dc); border-radius: 6px; padding: .6rem .8rem; margin: 0 0 .8rem; }
+fieldset.difference legend { font-weight: 600; padding: 0 .3rem; }
+form.stack label.choice { display: grid; grid-template-columns: auto 1fr; gap: .5rem; align-items: start; padding: .3rem 0; font-weight: normal; }
+form.stack label.choice input { width: auto; margin-top: .2rem; }
+
+/* Dashboard: a rise or fall against the earlier snapshot. The sign carries it; copper stays an accent. */
+.up, .down { color: var(--ink); font-weight: 700; }
+a[aria-current="true"] { font-weight: 700; text-decoration: none; }
+.nowrap { white-space: nowrap; }
+
+/* Sankey: text in the text inks, never the series colour. */
+svg.sankey { width: 100%; height: auto; display: block; margin: .4rem 0; }
+svg.sankey text { font-size: 12px; fill: var(--ink); }
+svg.sankey text.axis { fill: var(--muted); font-size: 11px; }
+svg.sankey path:hover { fill-opacity: 0.8; }
+p.legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .85rem; color: var(--muted); margin: .3rem 0; }
+p.legend svg { vertical-align: -1px; }
+div.step { border-top: 1px solid var(--line); padding: .6rem 0; }
+div.step:first-of-type { border-top: 0; }
+
+.login-logo { display: block; width: 180px; height: auto; margin: 0 auto 1rem; }
+
+/* A table wider than its card scrolls inside it, and never runs past the edge. */
+.scroll { overflow-x: auto; }
+main.wide { max-width: 60rem; }
+
+form.setting { border-top: 1px solid var(--line); padding: .6rem 0; }
+form.setting:first-of-type { border-top: 0; }
+label small { display: block; font-weight: normal; }
+
+/* Groups: the rooms a group covers sit under the choice they belong to. */
+form.stack fieldset legend { font-weight: 600; padding: 0 .3rem; }
+form.stack .indent { margin-left: 1.7rem; }
+
+/* ---------------------------------------------------------------------------
+   The frame. On a narrow screen: the brand, the page you are on and Menu, which
+   unfolds the navigation; then search, and a Filters line that unfolds the bar.
+   On a wide one: a rail down the left with an icon and a
+   label for each place and a freshness card, and a strip across the top that
+   stays put and holds search and the page's filters.
+   --------------------------------------------------------------------------- */
+header.rail nav a { display: inline-flex; align-items: center; gap: 0.5rem; }
+header.rail nav svg { display: none; flex: none; }
+header.rail nav hr { display: none; }
+header.rail nav .count {
+  display: inline-block; min-width: 1.3rem; padding: 0 0.35rem; margin-left: 0.25rem; border-radius: 999px;
+  background: #e5a57d; color: var(--ink); font-size: 0.78rem; font-weight: 700; text-align: center;
+}
+header.rail nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.3em; }
+.fresh { display: none; }
+
+.strip { background: #e6eaf0; border-bottom: 1px solid var(--line); }
+.strip:not(:has(form)) { display: none; }
+.strip .scan { border-bottom: 0; }
+.filters {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.9rem; margin: 0; padding: 0 1rem 0.75rem;
+}
+.filters label { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.filters label.check { flex-direction: row; align-items: center; gap: 0.45rem; font-size: 0.92rem; color: var(--ink); min-height: 2.4rem; }
+.filters label.check input { width: 1.1rem; height: 1.1rem; min-height: 0; }
+.filters select { min-height: 2.4rem; padding: 0.2rem 0.5rem; font-size: 0.95rem; }
+.filters button { min-height: 2.4rem; padding: 0 0.8rem; }
+/* The filter bar marks each selection that is off its default, and then offers Clear. */
+.filters label.on { color: var(--link); }
+.filters label.on select { border: 2px solid var(--link); background: #fff7ef; }
+.filters label.check.on { font-weight: 700; }
+.filters a.clear { align-self: center; font-size: 0.92rem; }
+p.narrowed { margin: 0 0 0.75rem; font-weight: 600; }
+
+/* The two folds: Menu in the header, Filters under search. Each is a checkbox and its
+   label. The box is out of sight but still takes focus, and its label shows it. */
+.fold { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fold-control { cursor: pointer; font-weight: 600; user-select: none; }
+.fold-control::after {
+  content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin-left: 0.5rem; vertical-align: 0.15em;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+}
+.fold:checked + .fold-control::after { transform: rotate(-135deg); vertical-align: -0.1em; }
+.fold:focus-visible + .fold-control { outline: 3px solid var(--focus); outline-offset: 1px; }
+header .fold:focus-visible + .fold-control { outline-color: #e5a57d; }
+header.rail .here { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+header.rail .fold-control {
+  margin-left: auto; padding: 0.3rem 0.7rem; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 6px; white-space: nowrap;
+}
+header.rail .fold-control .count {
+  display: inline-block; min-width: 1.3rem; padding: 0 0.35rem; margin-left: 0.25rem; border-radius: 999px;
+  background: #e5a57d; color: var(--ink); font-size: 0.78rem; font-weight: 700; text-align: center;
+}
+.strip .fold-control {
+  display: block; padding: 0.5rem 1rem; font-size: 0.92rem; color: var(--ink);
+}
+
+/* Narrow only: what each fold hides until its box is ticked. */
+@media not all and (min-width: 64rem) {
+  header.rail { padding: 0.5rem 1rem; }
+  .strip .scan { padding: 0.5rem 1rem 0.25rem; }
+  .strip .filters { padding-top: 0.25rem; }
+  .fold:not(:checked) ~ nav, .fold:not(:checked) ~ .fresh, .fold:not(:checked) ~ .who,
+  .fold:not(:checked) ~ .filters { display: none; }
+  header.rail nav { order: 3; flex: 0 0 100%; flex-direction: column; gap: 0; padding-top: 0.25rem; }
+  header.rail nav a { display: flex; padding: 0.6rem 0; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+  .fresh {
+    display: block; order: 4; flex: 0 0 100%; padding: 0.6rem 0; border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .fresh h2 { margin: 0 0 0.3rem; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: #a9bac5; }
+  .fresh dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.75rem; margin: 0; font-size: 0.85rem; }
+  .fresh dt { color: #a9bac5; }
+  .fresh dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  header.rail .who {
+    order: 5; flex: 0 0 100%; margin: 0; padding: 0.6rem 0 0.2rem; border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+}
+
+@media (min-width: 64rem) {
+  .fold, .fold + .fold-control, header.rail .here { display: none; }
+  body { display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); min-height: 100vh; }
+  header.rail {
+    position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 1rem 0.75rem;
+  }
+  header.rail .brand { padding: 0 0.5rem 1rem; }
+  header.rail nav { flex-direction: column; flex-wrap: nowrap; gap: 0.1rem; flex: 0 0 auto; }
+  header.rail nav a { display: flex; gap: 0.7rem; padding: 0.5rem 0.6rem; border-radius: 6px; color: #d7e0e6; }
+  header.rail nav svg { display: block; }
+  header.rail nav a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; text-decoration: none; }
+  header.rail nav a[aria-current="page"] { background: rgba(255, 255, 255, 0.14); color: #fff; text-decoration: none; font-weight: 600; }
+  header.rail nav a[aria-current="page"] svg { color: #e5a57d; }
+  header.rail nav span { display: flex; align-items: center; justify-content: space-between; flex: 1; }
+  header.rail nav hr { display: block; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.16); margin: 0.6rem 0.4rem; }
+
+  .fresh {
+    display: block; margin: auto 0 0.75rem; padding: 0.7rem 0.75rem; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  header.rail nav + .fresh { margin-top: auto; }
+  .fresh h2 { margin: 0 0 0.4rem; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: #a9bac5; }
+  .fresh dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.75rem; margin: 0; font-size: 0.85rem; }
+  .fresh dt { color: #a9bac5; }
+  .fresh dd { margin: 0; text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
+  header.rail .who { flex-direction: column; align-items: flex-start; gap: 0.3rem; margin: 0; padding: 0.6rem 0.5rem 0; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+  header.rail .who form { display: inline; }
+
+  .page { min-width: 0; }
+  .strip { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; min-height: 5.25rem; }
+  .strip .scan { flex: 1 1 22rem; max-width: 34rem; }
+  .strip .filters { padding: 0.75rem 1rem; margin-left: auto; }
+  main { max-width: 60rem; margin: 0; padding: 1.25rem 1.5rem; }
+  main.wide { max-width: 76rem; }
+}
+
+/* ---------------------------------------------------------------------------
+   The older pages' shape (templates/_shape.html): what it is, the next step,
+   what is in it, Other changes, history. The next step is the one open form
+   with the page's plain button; under Other changes each change is folded
+   behind one line, and its button is .secondary or .danger.
+   --------------------------------------------------------------------------- */
+.card.step { border-left: 4px solid var(--accent); }
+.card.step h2 { font-size: 1.15rem; }
+.card.others > details > summary { padding: 0.45rem 0; }
+.card.others > details[open] { padding-bottom: 0.4rem; }
+
+/* Which release this is, small, at the end of the who line. */
+header .who .version { opacity: 0.6; font-size: 0.8rem; white-space: nowrap; }

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Work · rekskemma{% endblock %}
+{% block body %}
+{% set may_any = can(ANY_FUNCTION) %}
+<h1>Work</h1>
+<section class="card">
+  {% if work %}
+  <ul class="list">
+    {% for w in work %}
+    <li>
+      <a href="{{ url_for('work_order', wo_id=w.id) }}">{{ w.title }}</a>
+      <span class="tag">{{ WORK_KINDS[w.kind] }}</span>
+      {% if w.state == 'in_progress' %}<span class="tag open">in progress</span>{% endif %}
+      {% if w.shortfall %}<span class="tag below">short {{ w.shortfall }}</span>{% endif %}
+      <br><span class="muted">{{ code('WO', w.id) }}{% if w.external_key %} · {{ w.external_system }} {{ w.external_key }}{% endif %} · opened by {{ w.opened_by }}{% if current_work and current_work.id == w.id %} · you are working on this{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No work is open.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Open a work order</h2>
+{% if may_any %}
+  <form method="post" class="stack">
+    {{ csrf_field() }}
+    <label>Kind
+      <select name="kind">
+        {% for key, label in WORK_KINDS.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Title <input name="title" required maxlength="120"></label>
+    <label>Host or asset it is about (optional) <input name="code" placeholder="Scan the asset tag" autocomplete="off"></label>
+    <label>Ticket system (optional) <input name="system" placeholder="jira" maxlength="30"></label>
+    <label>Ticket key (optional) <input name="key" placeholder="DCOPS-101" maxlength="40"></label>
+    <label>Ticket link (optional) <input name="url" type="url" maxlength="300"></label>
+    <button>Open</button>
+  </form>
+{% endif %}
+  <p class="muted">A work order can stand alone. Give the ticket system and key together to pair it with a ticket.</p>
+</section>
+{% endblock %}

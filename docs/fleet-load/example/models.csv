@@ -1,0 +1,6 @@
+model,kind,manufacturer,part_number,part_class,data_bearing,rack_units,height_units
+Northwind R42 rack,rack,Northwind,R42,,,42,
+Northwind S2 server,host,Northwind,S2-2U,,,,2
+Kestrel 64GB DDR5,part,Kestrel,KM64D5R,64 GB DDR5 RDIMM,no,,
+Halden 3.84TB NVMe,part,Halden,HN3840,3.84 TB NVMe U.2,yes,,
+Cat6a patch cable 2m,loose,,,,,,

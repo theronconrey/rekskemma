@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Label preview · rekskemma{% endblock %}
+{% block body %}
+<h1>Label preview</h1>
+<section class="card">
+  <p>No printer is configured, so nothing was printed. This is the ZPL for {{ count }} label{{ '' if count == 1 else 's' }}.</p>
+  <pre class="zpl">{{ zpl }}</pre>
+  <p class="muted">Set INVENTORY_PRINTER_HOST to the printer's address to print for real.</p>
+  <p><a href="{{ back }}">Back</a></p>
+</section>
+{% endblock %}

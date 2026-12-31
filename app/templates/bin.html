@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "_shape.html" import next_step, other_changes, change %}
+{% block title %}Bin {{ '%06d' % bin.id }} · rekskemma{% endblock %}
+{% set serialized = bin.tracking == 'serialized' %}
+
+{# Each form is written once. `button` is the class of its button: none for the next
+   step, "secondary" under Other changes. #}
+{% macro add_form(button='') %}
+  <form method="post" action="{{ url_for('bin_add', bin_id=bin.id) }}" class="row">
+    {{ csrf_field() }}
+    {% if bin.quantity == 0 %}
+    <select name="commodity_id" aria-label="Commodity" required>
+      <option value="">Choose commodity…</option>
+      {% for c in commodities if c.tracking != 'serialized' %}<option value="{{ c.id }}" {{ 'selected' if c.id == bin.commodity_id }}>{{ c.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <input name="qty" type="number" min="1" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+    <button{% if button %} class="{{ button }}"{% endif %}>Add</button>
+  </form>
+  {% if bin.quantity == 0 %}<p class="muted">An empty bin can be set to any commodity. Once it holds stock, it holds only that type.</p>{% endif %}
+{% endmacro %}
+
+{% macro receive_form(button='') %}
+  <form method="post" action="{{ url_for('bin_receive', bin_id=bin.id) }}" class="row">
+    {{ csrf_field() }}
+    {% if bin.quantity == 0 %}
+    <select name="commodity_id" aria-label="Model" required>
+      <option value="">Choose model…</option>
+      {% for c in commodities if c.tracking == 'serialized' %}<option value="{{ c.id }}" {{ 'selected' if c.id == bin.commodity_id }}>{{ c.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <input name="serial" placeholder="Scan the maker's serial" aria-label="Serial number" autocomplete="off" maxlength="80">
+    <input name="tag" placeholder="Its asset tag, if it has one" aria-label="Asset tag" autocomplete="off" maxlength="40">
+    <button{% if button %} class="{{ button }}"{% endif %}>Receive</button>
+  </form>
+  <p class="muted">An item that already carries a tag keeps it. Without one it is given a tag, which you can print from the item's page.</p>
+{% endmacro %}
+
+{% macro pick_form(button='') %}
+  <form method="post" action="{{ url_for('bin_pick', bin_id=bin.id) }}" class="row">
+    {{ csrf_field() }}
+    <select name="cart_id" aria-label="Cart">
+      {% for c in my_carts %}<option value="{{ c.id }}">Cart {{ c.id }}</option>{% endfor %}
+      <option value="new">New cart</option>
+    </select>
+    <input name="qty" type="number" min="1" max="{{ bin.quantity }}" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+    <button{% if button %} class="{{ button }}"{% endif %}>Pick</button>
+  </form>
+{% endmacro %}
+
+{% block body %}
+{% set here = room_of('bin', bin.id) %}
+{% set may_pick = can('logistics technician', here) %}
+{% set wanted_ops = ops %}
+{% set ops = ops and can('logistics', here) %}
+{% set live = not bin.retired_at %}
+{% set loose = bin.quantity > 0 and not serialized %}
+{# The next step: the first line that fits, and that this person is offered today. #}
+{% set step = 'add' if live and ops and not serialized
+         else 'receive' if live and ops
+         else 'pick' if live and not wanted_ops and loose and may_pick
+         else none %}
+
+{# What it is #}
+<p class="crumb"><a href="{{ url_for('location', loc_id=bin.location_id) }}">{{ bin.path }}</a>{% if bin.position %} · position {{ bin.position }}{% endif %}</p>
+<h1>Bin {{ '%06d' % bin.id }}{% if bin.retired_at %} <span class="tag closed">retired</span>{% endif %}</h1>
+
+<section class="card figure">
+  <p class="big">{{ bin.quantity }}</p>
+  <p>{% if bin.commodity %}<a href="{{ url_for('commodity', commodity_id=bin.commodity_id) }}">{{ bin.commodity }}</a> <span class="muted">({{ 'tracked by serial' if serialized else bin.unit }})</span>{% else %}<span class="muted">No commodity set</span>{% endif %}</p>
+  {% for h in held %}
+  <p class="muted">{{ h.quantity }} held for <a href="{{ url_for('work_order', wo_id=h.work_order_id) }}">work order {{ h.work_order_id }}</a>: {{ h.title }}</p>
+  {% endfor %}
+</section>
+
+{# The next step, or the Read only notice in its place #}
+{% if live %}
+{% if not may_pick %}{{ cannot('logistics technician', here) }}{% elif wanted_ops and not ops %}{{ cannot('logistics', here) }}{% endif %}
+{% if step == 'add' %}
+{% call next_step('Add stock') %}{{ add_form() }}{% endcall %}
+{% elif step == 'receive' %}
+{% call next_step('Receive a serialized item') %}{{ receive_form() }}{% endcall %}
+{% elif step == 'pick' %}
+{% call next_step('Pick into a cart') %}{{ pick_form() }}{% endcall %}
+{% elif bin.quantity == 0 and not ops %}
+<section class="card"><p class="muted">This bin is empty, so there is nothing to pick.</p></section>
+{% endif %}
+{% endif %}
+
+{# What is in it #}
+{% if assets %}
+<section class="card">
+  <h2>Items in this bin</h2>
+  <table>
+    <tr><th>Asset</th><th>Serial</th><th>Condition</th></tr>
+    {% for a in assets %}
+    <tr>
+      <td><a href="{{ url_for('asset', asset_id=a.id) }}">{{ tag_of(a.id) }}</a></td>
+      <td>{{ a.serial or '—' }}{% if a.reserved_work_order_id %} <span class="tag staged">held for work {{ a.reserved_work_order_id }}</span>{% endif %}</td>
+      <td><span class="tag {{ a.condition }}">{{ a.condition }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted">Scan an item's tag, or open it here, to move it.</p>
+</section>
+{% endif %}
+
+{# Other changes: everything else this person is offered, each behind one line #}
+{% if live %}
+{% call other_changes() %}
+  {% if ops and bin.quantity == 0 and step != 'receive' %}
+  {% call change('Receive a serialized item') %}{{ receive_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% if loose and may_pick and step != 'pick' %}
+  {% call change('Pick into a cart') %}{{ pick_form('secondary') }}{% endcall %}
+  {% endif %}
+  {% if loose and ops %}
+  {% call change('Transfer to another bin') %}
+  <form method="post" action="{{ url_for('bin_transfer', bin_id=bin.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="code" placeholder="Scan the destination bin" aria-label="Destination bin code" autocomplete="off" required>
+    <input name="qty" type="number" min="1" max="{{ bin.quantity }}" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+    <button class="secondary">Transfer</button>
+  </form>
+  {% endcall %}
+  {% call change('Remove stock') %}
+  <p class="muted">For stock used or written off straight from the bin.</p>
+  <form method="post" action="{{ url_for('bin_remove', bin_id=bin.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="qty" type="number" min="1" max="{{ bin.quantity }}" placeholder="Qty" aria-label="Quantity" inputmode="numeric" required>
+    <button class="secondary">Remove</button>
+  </form>
+  {% endcall %}
+  {% endif %}
+  {% if ops %}
+  {% call change('Print bin label') %}
+  <form method="post" action="{{ url_for('label_bin', bin_id=bin.id) }}">
+    {{ csrf_field() }}<button class="secondary">Print bin label</button>
+  </form>
+  {% endcall %}
+  {% call change('Move this bin to another shelf') %}
+  <p class="muted">The contents move with it.</p>
+  <form method="post" action="{{ url_for('bin_move', bin_id=bin.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="code" placeholder="Scan the shelf" aria-label="Shelf code" autocomplete="off" required>
+    <input name="position" placeholder="Position (optional)" aria-label="Position" maxlength="20">
+    <button class="secondary">Move</button>
+  </form>
+  {% endcall %}
+  {% call change('Change position on the shelf') %}
+  <form method="post" action="{{ url_for('bin_position', bin_id=bin.id) }}" class="row">
+    {{ csrf_field() }}
+    <input name="position" value="{{ bin.position or '' }}" aria-label="Position" maxlength="20">
+    <button class="secondary">Save</button>
+  </form>
+  {% endcall %}
+  {% call change('Retire') %}
+  <p class="muted">Only possible when the bin is empty.</p>
+  <form method="post" action="{{ url_for('bin_retire', bin_id=bin.id) }}">
+    {{ csrf_field() }}<button class="danger">Retire this bin</button>
+  </form>
+  {% endcall %}
+  {% endif %}
+{% endcall %}
+{% endif %}
+
+{# History #}
+{% if ops %}
+<section class="card">
+  <h2>Recent history</h2>
+  {% include "_history.html" %}
+</section>
+{% endif %}
+{% endblock %}

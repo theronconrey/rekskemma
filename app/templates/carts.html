@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Carts · rekskemma{% endblock %}
+{% block body %}
+<h1>Carts</h1>
+<section class="card">
+  {% if carts %}
+  <table>
+    <tr><th>Cart</th><th>Responsible</th><th class="num">Items</th></tr>
+    {% for c in carts %}
+    <tr>
+      <td><a href="{{ url_for('cart', cart_id=c.id) }}">Cart {{ c.id }}</a> <span class="tag {{ c.status }}">{{ c.status }}</span></td>
+      <td>{{ c.responsible }}{% if c.status == 'staged' %} <span class="muted">→ {{ c.staged_for or 'anyone' }}</span>{% endif %}</td>
+      <td class="num">{{ c.item_count }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No carts are open.</p>
+  {% endif %}
+  {% if can('logistics technician') %}
+  <form method="post">{{ csrf_field() }}<button>Open a new cart</button></form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,53 @@
+/* rekskemma Fjord · color primitives + theme roles */
+:root {
+  --rk-fjord: #132f43;
+  --rk-copper: #b76a42;
+  --rk-parchment: #f8f5ef;
+  --rk-night: #0d202f;
+  --rk-sea-mist: #e8f0f4;
+  --rk-copper-light: #e5a57d;
+  --rk-copper-deep: #985232;
+  --rk-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --rk-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --rk-bg: #f8f5ef;
+  --rk-surface: #ffffff;
+  --rk-text: #132f43;
+  --rk-text-muted: #50636f;
+  --rk-border: #d4dce0;
+  --rk-primary: #132f43;
+  --rk-on-primary: #ffffff;
+  --rk-accent: #b76a42;
+  --rk-accent-text: #985232;
+  --rk-focus: #985232;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --rk-bg: #0d202f;
+    --rk-surface: #132f43;
+    --rk-text: #e8f0f4;
+    --rk-text-muted: #9eb1bd;
+    --rk-border: #496273;
+    --rk-primary: #e5a57d;
+    --rk-on-primary: #0d202f;
+    --rk-accent: #e5a57d;
+    --rk-accent-text: #e5a57d;
+    --rk-focus: #e5a57d;
+  }
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --rk-bg: #0d202f;
+  --rk-surface: #132f43;
+  --rk-text: #e8f0f4;
+  --rk-text-muted: #9eb1bd;
+  --rk-border: #496273;
+  --rk-primary: #e5a57d;
+  --rk-on-primary: #0d202f;
+  --rk-accent: #e5a57d;
+  --rk-accent-text: #e5a57d;
+  --rk-focus: #e5a57d;
+}

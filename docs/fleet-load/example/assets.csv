@@ -1,0 +1,10 @@
+ref,tag,model,serial,vendor,vendor_model,condition,owner,at,inside,slot,start_unit,shelf,bin
+1,RK-0007,Northwind R42 rack,,,,,,Colo A cage 1 / Row 3 / 07,,,,,
+2,SRV-0101,Northwind S2 server,NW2A0101,,,,Compute,,1,,10,,
+3,SRV-0102,Northwind S2 server,NW2A0102,,,,Compute,,1,,12,,
+4,,Kestrel 64GB DDR5,KS9F5001,,,,,,2,DIMM A1,,,
+5,,Kestrel 64GB DDR5,KS9F5002,,,,,,2,DIMM B1,,,
+6,,Kestrel 64GB DDR5,KS9F5003,,,,,,3,DIMM A1,,,
+7,,Halden 3.84TB NVMe,HD3A7001,,,,,,2,Bay 1,,,
+8,,Halden 3.84TB NVMe,HD3A7002,,,,,,3,Bay 1,,,
+9,,Halden 3.84TB NVMe,HD3A7003,,,tested,,,,,,Stock room / Shelf 1,02

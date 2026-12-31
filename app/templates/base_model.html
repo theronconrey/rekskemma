@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ base.name }} · rekskemma{% endblock %}
+{% block body %}
+<p class="crumb"><a href="{{ url_for('base_models') }}">Base models</a> · {{ base.host_model }}</p>
+<h1>{{ base.name }}
+  {% if base.status == 'provisional' %}<span class="tag new_model">provisional</span>{% endif %}
+  {% if base.status == 'rejected' %}<span class="tag rejected">rejected</span>{% elif base.retired_at %}<span class="tag closed">retired</span>{% endif %}</h1>
+<p class="muted">For {{ base.host_model }} · {{ base.hosts }} host{{ '' if base.hosts == 1 else 's' }} on it
+  {% if base.parent %} · came from <a href="{{ url_for('base_model', base_id=base.parent_base_id) }}">{{ base.parent }}</a>{% endif %}</p>
+{% if base.status == 'provisional' %}
+<p class="notice">A lead proposed this base model in a review. It is in use, and waits for an engineer to <a href="{{ url_for('reviews') }}">confirm or reject</a> the change that led to it.</p>
+{% endif %}
+
+<section class="card">
+  <h2>What a host on it holds</h2>
+  {% if requirements %}
+  <table>
+    <tr><th>Part class</th><th class="num">Exactly</th><th>Note</th></tr>
+    {% for r in requirements %}
+    <tr><td>{{ r.name }}</td><td class="num">{{ r.expected_count }}</td><td>{{ r.note or '' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">Nothing. A host on this base model is expected to hold no parts.</p>
+  {% endif %}
+  {% if base.counts_changed or base.models_added %}
+  <p class="muted">Against {{ base.parent }}: {% if base.counts_changed %}{{ base.counts_changed }}{% endif %}{% if base.counts_changed and base.models_added %}; {% endif %}{% if base.models_added %}also accepts {{ base.models_added }}{% endif %}.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Accepted models</h2>
+  {% if accepted %}
+  <div class="scroll"><table>
+    <tr><th>Part class</th><th>Model</th><th>Vendor model</th><th>Accepted</th></tr>
+    {% for a in accepted %}
+    <tr>
+      <td>{{ a.part_class }}</td><td>{{ a.commodity or '—' }}</td>
+      <td>{{ (a.vendor ~ ' ' ~ a.vendor_model) if a.vendor or a.vendor_model else '—' }}</td>
+      <td>{{ a.accepted_by }}{% if a.review_id %} <span class="muted">in a review</span>{% endif %} <span class="muted">{{ a.accepted_at.strftime('%-d %b %Y') }}</span></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">A part of an accepted model swaps in as a repair, with no review.</p>
+  {% else %}
+  <p class="muted">None yet. Any part fitted will open a review.</p>
+  {% endif %}
+  {% if rejected %}
+  <h3>Rejected models</h3>
+  <ul class="list">
+    {% for r in rejected %}
+    <li>{{ r.part_class }}: {{ r.commodity or '' }} {{ (r.vendor ~ ' ' ~ r.vendor_model) if r.vendor or r.vendor_model else '' }}
+      <span class="muted">by {{ r.rejected_by }}, {{ r.rejected_at.strftime('%-d %b %Y') }}{% if r.note %}: {{ r.note }}{% endif %}{% if r.link %} · <a href="{{ r.link }}" rel="noopener">{{ r.link }}</a>{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{% if steps or children %}
+<section class="card">
+  <h2>Changes to and from it</h2>
+  {% if steps %}
+  <ul class="list">
+    {% for s in steps %}
+    <li><a href="{{ url_for('base_model', base_id=s.from_id) }}">{{ s.from_name }}</a> to <a href="{{ url_for('base_model', base_id=s.to_id) }}">{{ s.to_name }}</a>
+      <span class="tag {{ 'within' if s.status == 'confirmed' else ('rejected' if s.status == 'rejected' else 'new_model') }}">{{ s.status }}</span>
+      <br><span class="muted">proposed by {{ s.proposed_by }}, {{ s.proposed_at.strftime('%-d %b %Y') }}{% if s.decided_by %} · {{ s.status }} by {{ s.decided_by }}, {{ s.decided_at.strftime('%-d %b %Y') }}{% endif %}{% if s.note %}: {{ s.note }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="muted">A confirmed change needs no review the next time a host makes it.</p>
+  {% endif %}
+  {% if children %}
+  <h3>Base models that came from it</h3>
+  <ul class="list">
+    {% for c in children %}
+    <li><a href="{{ url_for('base_model', base_id=c.id) }}">{{ c.name }}</a> <span class="muted">{{ c.hosts }} host{{ '' if c.hosts == 1 else 's' }}{% if c.retired_at %} · retired{% elif c.status == 'provisional' %} · provisional{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Hosts on it</h2>
+  {% if hosts %}
+  <div class="scroll"><table>
+    <tr><th>Tag</th><th>Serial</th><th>Where</th><th></th></tr>
+    {% for h in hosts %}
+    <tr>
+      <td><a href="{{ url_for('asset', asset_id=h.id) }}">{{ h.tag }}</a></td>
+      <td>{{ h.serial or '—' }}</td><td>{{ h.location_path or '—' }}</td>
+      <td>{% if h.in_review %}<span class="tag new_model">in review</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% if not room and base.hosts > hosts|length %}<p class="muted">The first {{ hosts|length }} of {{ base.hosts }}.</p>{% endif %}
+  {% else %}
+  <p class="muted">{{ 'No host on it is in this room.' if room and base.hosts else 'No host is on this base model.' }}</p>
+  {% endif %}
+</section>
+{% endblock %}

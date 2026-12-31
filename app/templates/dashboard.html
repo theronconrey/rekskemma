@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block mainclass %}wide{% endblock %}
+{% macro change(t) %}{% if t and t.change > 0 %}<span class="up">+{{ t.change }}</span>{% elif t and t.change < 0 %}<span class="down">{{ t.change }}</span>{% elif t %}<span class="muted">0</span>{% else %}<span class="muted">—</span>{% endif %}{% endmacro %}
+{% block body %}
+<h1>Dashboard</h1>
+<p class="muted">What is where, what the fleet is made of, and how it is drifting.
+  {% if since %}Change is measured against {{ since.strftime('%d %b %Y') }}.{% else %}Change columns fill in once there are two days of history.{% endif %}
+</p>
+{% if room %}<p class="muted">Only “Available in each location” is narrowed to {{ room.name }}. The other sections are for the whole fleet.</p>{% endif %}
+
+<section class="card">
+  <h2>Drift</h2>
+  <div class="scroll"><table>
+    <tr><th>Now</th><th class="num">Count</th><th class="num">Change</th></tr>
+    <tr><td>Hosts that differ from their base model</td><td class="num">{{ now.hosts_differing }} of {{ now.hosts_with_base_model }}</td><td class="num">{{ change(drift_trend.get('hosts_differing')) }}</td></tr>
+    <tr><td><a href="{{ url_for('reviews') }}">Reviews waiting for a decision</a></td><td class="num">{{ now.open_reviews }}</td><td class="num">{{ change(drift_trend.get('open_reviews')) }}</td></tr>
+    <tr><td>Rejected changes waiting to be put back</td><td class="num">{{ now.waiting_put_back }}</td><td class="num">{{ change(drift_trend.get('waiting_put_back')) }}</td></tr>
+    <tr><td>Base models</td><td class="num">{{ now.base_models }}</td><td class="num">{{ change(drift_trend.get('base_models')) }}</td></tr>
+  </table></div>
+  {% if now.oldest_open_review %}<p class="muted">The oldest open review has waited since {{ now.oldest_open_review.strftime('%d %b %Y') }}.</p>{% endif %}
+  {% if sankey %}
+  <h3>Drift over time</h3>
+  <p class="muted">Each column is the end of a week. A block is the hosts on one base model; a hatched block is hosts that differ from it. A band is hosts carried into the next week, coloured by the base model they came from.</p>
+  <p class="legend">
+    {% for l in sankey.legend %}<span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="{{ l.fill }}"/></svg> {{ l.name }}</span>{% endfor %}
+    <span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="#666666"/><rect width="12" height="12" rx="2" fill="url(#hatch)"/></svg> differs from its base model</span>
+  </p>
+  <svg class="sankey" viewBox="0 0 {{ sankey.width }} {{ sankey.height }}" role="img" aria-label="Hosts by base model at the end of each week, and how they moved between base models">
+    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#ffffff" fill-opacity="0.75"/></pattern></defs>
+    {% for b in sankey.bands %}<path d="{{ b.d }}" fill="{{ b.fill }}" fill-opacity="{{ '0.55' if b.moved else '0.22' }}"><title>{{ b.hosts }} host{{ '' if b.hosts == 1 else 's' }}: {{ b.from }} to {{ b.to }}, week of {{ b.week.strftime('%d %b') }}</title></path>
+    {% endfor %}
+    {% for n in sankey.nodes %}<g><title>{{ n.label }}: {{ n.hosts }} host{{ '' if n.hosts == 1 else 's' }}, week of {{ n.week.strftime('%d %b') }}</title>
+      <rect x="{{ '%.1f'|format(n.x) }}" y="{{ '%.1f'|format(n.y) }}" width="{{ n.w }}" height="{{ '%.1f'|format(n.h) }}" rx="2" fill="{{ n.fill }}"/>
+      {% if n.differs %}<rect x="{{ '%.1f'|format(n.x) }}" y="{{ '%.1f'|format(n.y) }}" width="{{ n.w }}" height="{{ '%.1f'|format(n.h) }}" rx="2" fill="url(#hatch)"/>{% endif %}
+      {% if n.last %}<text x="{{ '%.1f'|format(n.x + n.w + 6) }}" y="{{ '%.1f'|format(n.y + n.h / 2 + 4) }}">{{ n.hosts }} · {{ n.label }}</text>{% endif %}</g>
+    {% endfor %}
+    {% for w in sankey.weeks %}<text class="axis" x="{{ '%.1f'|format(w.x) }}" y="{{ sankey.axis_y }}" text-anchor="middle">{{ w.label }}</text>{% endfor %}
+  </svg>
+  <details>
+    <summary>The moves, as a table</summary>
+    <div class="scroll"><table>
+      <tr><th>Week of</th><th>From</th><th>To</th><th class="num">Hosts</th></tr>
+      {% for b in sankey.moves %}<tr><td class="nowrap">{{ b.week.strftime('%d %b') }}</td><td>{{ b.from }}</td><td>{{ b.to }}</td><td class="num">{{ b.hosts }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No host has changed its standing in these weeks.</td></tr>{% endfor %}
+    </table></div>
+  </details>
+  {% endif %}
+  <h3>Week by week</h3>
+  <div class="scroll"><table>
+    <tr><th>Week of</th><th class="num">Repairs</th><th class="num">Added</th><th class="num">Removed</th>
+        <th class="num">Opened</th><th class="num">Accepted</th><th class="num">Rejected</th><th class="num">Restored</th><th class="num">Followed</th>
+        <th class="num">Open</th><th class="num">Base models</th></tr>
+    {% for w in weeks %}
+    <tr><td class="nowrap">{{ w.week_starting.strftime('%d %b') }}</td><td class="num">{{ w.repairs }}</td><td class="num">{{ w.adds }}</td><td class="num">{{ w.removes }}</td>
+        <td class="num">{{ w.reviews_opened }}</td><td class="num">{{ w.accepted }}</td><td class="num">{{ w.rejected }}</td><td class="num">{{ w.restored }}</td><td class="num">{{ w.followed }}</td>
+        <td class="num">{{ w.open_at_week_end }}</td><td class="num">{{ w.base_models_total }}{% if w.base_models_created %} <span class="up">+{{ w.base_models_created }}</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">Repairs, Added and Removed count parts going into and out of hosts; a repair is a swap for the same or an accepted model, and building a new host counts as parts added. Opened to Followed count reviews; restored means the host was put back before anyone decided, and followed means it completed a change an engineer had already confirmed. Open is reviews still waiting at the end of that week.</p>
+</section>
+
+<section class="card">
+  <h2>Server models</h2>
+  <div class="scroll"><table>
+    <tr><th>Server model</th><th>Base model</th><th>Came from</th><th class="num">Hosts</th><th class="num">Change</th><th class="num">Differ</th><th class="num">In review</th><th class="num">To put back</th></tr>
+    {% for f in fleet %}
+    <tr><td>{{ f.host_model }}</td><td>{{ f.base_model or 'No base model' }}{% if f.base_status == 'provisional' %} <span class="tag">provisional</span>{% endif %}</td><td>{{ f.came_from or '—' }}</td>
+        <td class="num">{{ f.hosts }}</td><td class="num">{{ change(f.trend) }}</td><td class="num">{{ f.differing }}</td><td class="num">{{ f.open_reviews }}</td><td class="num">{{ f.waiting_put_back }}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No hosts yet.</td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>Parts</h2>
+  <div class="scroll"><table>
+    <tr><th>Part</th><th>Model</th><th class="num">Installed</th><th class="num">Change</th><th class="num">Spare</th><th class="num">On carts</th><th class="num">Out</th><th class="num">Faulty</th></tr>
+    {% for p in parts %}
+    <tr><td>{{ p.part_class or p.commodity }}</td><td>{{ p.model_key }}</td><td class="num">{{ p.installed }}</td><td class="num">{{ change(p.trend) }}</td>
+        <td class="num">{{ p.spare }}</td><td class="num">{{ p.on_carts }}</td><td class="num">{{ p.out_with_others }}</td><td class="num">{{ p.faulty }}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No serialized parts yet.</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">Spare means in a bin. Out means with a vendor or another outside party.</p>
+</section>
+
+<section class="card">
+  <h2>Available in each location</h2>
+  {% if room %}<p class="muted">Showing {{ room.name }} only.</p>{% endif %}
+  <div class="scroll"><table>
+    <tr><th>Room</th><th>Item</th><th class="num">Available</th><th class="num">Change</th><th class="num">On carts</th><th class="num">Installed</th></tr>
+    {% for s in stock %}
+    <tr><td>{{ s.room }}</td><td>{{ s.commodity }}</td><td class="num">{{ s.available }}</td><td class="num">{{ change(s.trend) }}</td>
+        <td class="num">{{ s.on_carts }}</td><td class="num">{{ s.installed }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">Nothing in stock yet.</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">Available means in a bin in that room. Change is in what is available.</p>
+</section>
+{% endblock %}

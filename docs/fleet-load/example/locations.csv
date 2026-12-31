@@ -1,0 +1,6 @@
+kind,path,wipe_required
+room,Colo A cage 1,yes
+row,Colo A cage 1 / Row 3,
+rack_position,Colo A cage 1 / Row 3 / 07,
+room,Stock room,no
+shelf,Stock room / Shelf 1,

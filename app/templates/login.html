@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Sign in · rekskemma{% endblock %}
+{% block scanbar %}{% endblock %}
+{% block body %}
+<section class="card narrow">
+  <img class="login-logo" src="{{ url_for('static', filename='brand/rekskemma-stacked-fjord.svg') }}" alt="rekskemma" width="440" height="360">
+  <h1>Sign in</h1>
+  <form method="post" class="stack">
+    {{ csrf_field() }}
+    <label>Name <input name="name" autocomplete="username" autofocus required maxlength="40"></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <fieldset>
+      <legend>What do you do?</legend>
+      <label class="choice"><input type="radio" name="role" value="warehouse" required>
+        <span>Warehouse operations<small>Add stock, manage locations and bins, build carts for transfer</small></span></label>
+      <label class="choice"><input type="radio" name="role" value="technician" required>
+        <span>Datacenter technician<small>Build carts, hand them over, use parts on a job</small></span></label>
+    </fieldset>
+    <button>Sign in</button>
+  </form>
+  <p class="muted">Your name is recorded against every change you make. The choice of what you do only sets which screens you see; you can switch it at any time. No account? Ask whoever administers rekskemma.</p>
+</section>
+{% endblock %}

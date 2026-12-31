@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Groups · rekskemma{% endblock %}
+{% set quiet_search = true %}
+{% block body %}
+<h1>Groups</h1>
+<p class="muted">Everyone can read everything. A change needs the right function in the room it happens in, and groups give both. A group can also give administration, which is for the whole installation. Changes here are logged.</p>
+
+{% if idle or gaps %}
+<section class="card">
+  <h2>Worth a look</h2>
+  {% if idle %}<p><strong>{{ idle|join(', ') }}</strong> {{ 'is' if idle|length == 1 else 'are' }} read only: no group gives them a function.</p>{% endif %}
+  {% for room, missing in gaps.items() %}
+  <p>In <strong>{{ room }}</strong>, nobody holds: {{ missing|join(', ') }}.</p>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% macro form(g) %}
+<form method="post" action="{{ url_for('group_save') }}" class="stack">
+  {{ csrf_field() }}
+  {% if g %}<input type="hidden" name="id" value="{{ g.id }}">{% endif %}
+  <label>Name <input name="name" value="{{ g.name if g else '' }}" required maxlength="60" autocomplete="off"></label>
+  <fieldset>
+    <legend>What its members can do</legend>
+    {% for key, (label, what) in functions.items() %}
+    <label class="choice"><input type="checkbox" name="function" value="{{ key }}" {{ 'checked' if g and key in g.functions }}> <span><strong>{{ label }}</strong> <span class="muted">{{ what }}</span></span></label>
+    {% if key == 'engineer' %}
+    <div class="indent">
+      <p class="muted">An engineer can be limited to some parts and some models. These two lists count only when Engineer is ticked. Leave empty for any.</p>
+      <p>Only these parts:</p>
+      {% for p in parts %}
+      <label class="choice"><input type="checkbox" name="part" value="{{ p.id }}" {{ 'checked' if g and p.id in g.parts }}> {{ p.name }}{% if p.retired %} <span class="muted">retired</span>{% endif %}</label>
+      {% else %}
+      <p class="muted">There are no part classes yet.</p>
+      {% endfor %}
+      <p>Only on these models:</p>
+      {% for m in models %}
+      <label class="choice"><input type="checkbox" name="model" value="{{ m.id }}" {{ 'checked' if g and m.id in g.models }}> {{ m.name }}{% if m.retired %} <span class="muted">retired</span>{% endif %}</label>
+      {% else %}
+      <p class="muted">No host model has a base model yet.</p>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endfor %}
+    <label class="choice"><input type="checkbox" name="function" value="{{ admin_function }}" {{ 'checked' if g and admin_function in g.functions }}> <span><strong>{{ admin_label[0] }}</strong> <span class="muted">{{ admin_label[1] }}</span></span></label>
+  </fieldset>
+  <fieldset>
+    <legend>Where</legend>
+    <label class="choice"><input type="radio" name="where" value="everywhere" {{ 'checked' if g and g.everywhere }}> Everywhere, including rooms made later</label>
+    <label class="choice"><input type="radio" name="where" value="rooms" {{ 'checked' if not g or not g.everywhere }}> Only in these rooms:</label>
+    <div class="indent">
+      {% for r in rooms %}
+      <label class="choice"><input type="checkbox" name="room" value="{{ r.id }}" {{ 'checked' if g and r.id in g.rooms }}> {{ r.name }}</label>
+      {% else %}
+      <p class="muted">There are no rooms yet.</p>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Members</legend>
+    {% for p in people %}
+    <label class="choice"><input type="checkbox" name="member" value="{{ p.name }}" {{ 'checked' if g and p.name in g.members }}> {{ p.name }}{% if not p.active %} <span class="muted">switched off</span>{% endif %}</label>
+    {% endfor %}
+    <label class="choice"><input type="checkbox" name="joins_new" value="yes" {{ 'checked' if g and g.joins_new }}> Put each new account in this group</label>
+  </fieldset>
+  <div><button>{{ 'Save' if g else 'Make the group' }}</button></div>
+</form>
+{% endmacro %}
+
+{% for g in groups %}
+<section class="card">
+  <h2>{{ g.name }}</h2>
+  <p>
+    {% for key, (label, what) in functions.items() if key in g.functions %}<span class="tag within">{{ label }}</span> {% else %}{% if admin_function not in g.functions %}<span class="tag closed">no functions</span> {% endif %}{% endfor %}
+    {% if admin_function in g.functions %}<span class="tag within">{{ admin_label[0] }}</span> {% endif %}
+    {% if g.functions != [admin_function] %}{% if g.everywhere %}everywhere{% else %}in {% for r in rooms if r.id in g.rooms %}{{ r.name }}{{ ', ' if not loop.last }}{% else %}no rooms{% endfor %}{% endif %}{% endif %}
+  </p>
+  {% if admin_function in g.functions %}<p class="muted">Administration covers the whole installation, whatever rooms this group covers.{% if g.joins_new %} Every new account joins this group, so every new account administers.{% endif %}</p>{% endif %}
+  {% if 'engineer' in g.functions and (g.parts or g.models) %}<p class="muted">Engineer for {{ g.scope }} only.</p>{% endif %}
+  <p class="muted">{{ g.members|length }} member{{ '' if g.members|length == 1 else 's' }}{% if g.members %}: {{ g.members|join(', ') }}{% endif %}{% if g.joins_new %} · new accounts join{% endif %}</p>
+  <details>
+    <summary>Change</summary>
+    {{ form(g) }}
+    <form method="post" action="{{ url_for('group_delete', group_id=g.id) }}">
+      {{ csrf_field() }}
+      <button class="secondary">Remove this group</button>
+    </form>
+  </details>
+</section>
+{% else %}
+<section class="card"><p><strong>There are no groups, so everyone is read only.</strong> Make one below.</p></section>
+{% endfor %}
+
+<section class="card">
+  <h2>New group</h2>
+  {{ form(none) }}
+</section>
+
+{% if recent %}
+<section class="card">
+  <h2>Recent changes</h2>
+  {% with history=recent %}{% include "_history.html" %}{% endwith %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Commodities · rekskemma{% endblock %}
+{% block body %}
+<h1>{{ 'Commodities' if ops else 'Find stock' }}</h1>
+<section class="card">
+  {% if commodities %}
+  <table>
+    <tr><th>Commodity</th><th class="num">In bins</th><th class="num">In carts</th></tr>
+    {% for c in commodities %}
+    <tr>
+      <td><a href="{{ url_for('commodity', commodity_id=c.commodity_id) }}">{{ c.name }}</a>{% if c.tracking == 'serialized' %} <span class="tag">serial</span>{% endif %}{% if c.retired_at %} <span class="tag closed">retired</span>{% endif %}</td>
+      <td class="num">{{ c.in_bins }}</td>
+      <td class="num">{{ '—' if c.in_carts is none else c.in_carts }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No commodities yet.</p>
+  {% endif %}
+</section>
+{% if ops and can('logistics engineer') %}
+<section class="card">
+  <h2>Add a commodity</h2>
+  <form method="post" class="stack">
+    {{ csrf_field() }}
+    <label>Name <input name="name" required maxlength="80"></label>
+    <label>Tracked by
+      <select name="tracking">
+        <option value="quantity">Quantity (loose stock)</option>
+        <option value="serialized">Serial number (each item tagged)</option>
+      </select>
+    </label>
+    <label class="choice"><input type="checkbox" name="data_bearing" value="1">
+      <span>Holds data<small>Drives and anything else that must be sanitized. Needs serial tracking.</small></span></label>
+    <label>Unit <input name="unit" placeholder="each" maxlength="20"></label>
+    <label>Maker <input name="manufacturer" maxlength="80"></label>
+    <label>Maker's part number <input name="part_number" maxlength="80"></label>
+    <label>Rack enclosure: capacity in U (optional) <input name="enclosure_units" inputmode="numeric" maxlength="3" placeholder="42"></label>
+    <label>Rack-mounted device: height in U (optional) <input name="height_units" inputmode="numeric" maxlength="3" placeholder="2"></label>
+    <button>Add</button>
+  </form>
+</section>
+<section class="card">
+  <a href="{{ url_for('setup') }}">Models and part classes</a>
+  <p class="muted">What each kind of host is expected to contain.</p>
+</section>
+{% endif %}
+{% endblock %}

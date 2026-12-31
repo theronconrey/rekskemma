@@ -1,0 +1,37 @@
+{# The shape the older pages share (docs/plans/older-screens.md): what it is, the next
+   step, what is in it, Other changes, history. A page imports these three:
+
+     {% from "_shape.html" import next_step, other_changes, change %}
+
+     {% call next_step('Add stock') %} the one open form, with a plain button {% endcall %}
+
+     {% call other_changes() %}
+       {% if allowed %}{% call change('Remove stock') %} a form, button class "secondary" {% endcall %}{% endif %}
+     {% endcall %}
+
+   next_step is called at most once on a page. other_changes draws nothing when
+   nothing inside it is offered, so a page need not repeat its conditions. #}
+
+{% macro next_step(name) %}
+<section class="card step">
+  <h2>{{ name }}</h2>
+  {{ caller() }}
+</section>
+{% endmacro %}
+
+{% macro other_changes() %}
+{% set inside = caller() %}
+{% if inside | trim %}
+<section class="card others">
+  <h2>Other changes</h2>
+  {{ inside }}
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro change(name) %}
+<details>
+  <summary>{{ name }}</summary>
+  {{ caller() }}
+</details>
+{% endmacro %}

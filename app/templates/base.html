@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}rekskemma{% endblock %}</title>
+<meta name="theme-color" content="#132F43">
+<link rel="icon" href="{{ url_for('static', filename='brand/icons/favicon.svg') }}" type="image/svg+xml">
+<link rel="icon" href="{{ url_for('static', filename='brand/icons/favicon.ico') }}" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='brand/icons/apple-touch-icon.png') }}">
+<link rel="mask-icon" href="{{ url_for('static', filename='brand/icons/safari-pinned-tab.svg') }}" color="#132F43">
+<link rel="manifest" href="{{ url_for('static', filename='brand/manifest.webmanifest') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+{# One small drawing per place in the navigation. 20 by 20, drawn with strokes. #}
+{% set ICONS = {
+  'job': '<path d="M11.5 3.5a4 4 0 0 0-5 5L2.5 12.5a1.8 1.8 0 0 0 2.5 2.5l4-4a4 4 0 0 0 5-5l-2.4 2.4-2-.5-.5-2z"/>',
+  'work': '<rect x="4" y="3.5" width="12" height="14" rx="1.5"/><path d="M7.5 3.5V2.5h5v1M7 8h6M7 11h6M7 14h4"/>',
+  'receive': '<path d="M10 2.5v8.5M6.5 7.5L10 11l3.5-3.5M3 11.500v4a1.500 1.500 0 0 0 1.500 1.500h11a1.500 1.500 0 0 0 1.500-1.500v-4"/>',
+  'reviews': '<circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6"/>',
+  'bases': '<path d="M10 3l7 3.6-7 3.6-7-3.6zM3 10.2l7 3.6 7-3.6M3 13.8l7 3.6 7-3.6"/>',
+  'dashboard': '<path d="M3 17h14M5.5 17v-5M10 17V6M14.5 17V9.5"/>',
+  'locations': '<path d="M10 17.5s5.5-5 5.5-9a5.5 5.5 0 0 0-11 0c0 4 5.5 9 5.5 9z"/><circle cx="10" cy="8.5" r="2"/>',
+  'commodities': '<path d="M3 6.5l7-3.5 7 3.5v7L10 17l-7-3.5zM3 6.5L10 10l7-3.5M10 10v7"/>',
+  'carts': '<path d="M2.5 3.5h2l2 9h8.5l1.5-6.5H5.5"/><circle cx="7.5" cy="15.5" r="1.2"/><circle cx="14" cy="15.5" r="1.2"/>',
+  'history': '<circle cx="10" cy="10" r="7"/><path d="M10 6v4.2l2.8 1.8"/>',
+  'accounts': '<circle cx="7.5" cy="7" r="2.8"/><path d="M2.5 16.5c.4-3 2.4-4.5 5-4.5s4.600 1.500 5 4.500M13 4.600a2.600 2.600 0 0 1 0 5M14.500 12.200c1.700.500 2.700 2 3 4.300"/>',
+  'groups': '<path d="M10 2.500l6.500 2.500v4.500c0 4-2.800 6.700-6.500 8-3.700-1.300-6.500-4-6.500-8V5z"/><path d="M7.200 10l2 2 3.600-4"/>',
+} %}
+{% macro item(endpoint, label, icon, also=()) %}
+<a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint or request.endpoint in also %} aria-current="page"{% endif %}>
+  <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONS[icon]|safe }}</svg>
+  <span>{{ label }}{{ caller() if caller else '' }}</span>
+</a>
+{% endmacro %}
+<header class="rail">
+  <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='brand/rekskemma-horizontal-dark.svg') }}" alt="rekskemma" width="124" height="34"></a>
+  {% if session.user and role_name %}
+  {# On a narrow screen the navigation, the freshness card and the who line are folded under Menu.
+     A checkbox and its label, so it works with scripts off; closed on every page load. #}
+  {% set here = self.title().rsplit(' · rekskemma', 1)[0] %}
+  {% if here != 'rekskemma' %}<span class="here">{{ here }}</span>{% endif %}
+  <input type="checkbox" id="fold-menu" class="fold" autocomplete="off">
+  <label for="fold-menu" class="fold-control">Menu{% if open_reviews %} <b class="count">{{ open_reviews }}</b><span class="unseen"> {{ 'review' if open_reviews == 1 else 'reviews' }} waiting</span>{% endif %}</label>
+  <nav aria-label="Main">
+    {{ item('job', 'Job', 'job', ('job_work',)) }}
+    {{ item('work', 'Work', 'work', ('work_order',)) }}
+    {% if ops %}{{ item('receive', 'Receive', 'receive', ('receive_order',)) }}{% endif %}
+    {% call item('reviews', 'Reviews', 'reviews') %}{% if open_reviews %} <b class="count">{{ open_reviews }}</b>{% endif %}{% endcall %}
+    {{ item('base_models', 'Base models', 'bases', ('base_model', 'setup')) }}
+    {{ item('dashboard', 'Dashboard', 'dashboard') }}
+    {% if ops %}
+    {{ item('locations', 'Locations', 'locations', ('location', 'bin_page')) }}
+    {{ item('commodities', 'Commodities', 'commodities', ('commodity',)) }}
+    {{ item('carts', 'Carts', 'carts', ('cart',)) }}
+    {{ item('history', 'History', 'history') }}
+    {% else %}
+    {{ item('carts', 'Carts', 'carts', ('cart',)) }}
+    {{ item('commodities', 'Find stock', 'commodities', ('commodity',)) }}
+    {% endif %}
+    {% if is_admin %}
+    <hr>
+    {{ item('accounts', 'Accounts', 'accounts') }}
+    {{ item('groups', 'Groups', 'groups') }}
+    {% endif %}
+  </nav>
+  {% if fresh %}
+  <aside class="fresh" aria-label="How fresh this is">
+    <h2>Freshness</h2>
+    <dl>
+      <dt>Last change</dt><dd>{{ fresh.change }}</dd>
+      <dt>Daily snapshot</dt><dd>{{ fresh.snapshot }}</dd>
+      <dt>Tickets</dt><dd>{{ fresh.tickets }}</dd>
+      <dt>This page</dt><dd>{{ fresh.page }}</dd>
+    </dl>
+  </aside>
+  {% endif %}
+  <div class="who">
+    <span><a href="{{ url_for('account') }}">{{ session.user }}</a> · {{ 'Warehouse' if ops else 'Technician' }}</span>
+    <form method="post" action="{{ url_for('switch_role') }}">{{ csrf_field() }}<button class="link">Switch</button></form>
+    <form method="post" action="{{ url_for('logout') }}">{{ csrf_field() }}<button class="link">Sign out</button></form>
+    <span class="version">rekskemma {{ version }}</span>
+  </div>
+  {% endif %}
+</header>
+<div class="page">
+{% if session.user and role_name %}
+<div class="strip">
+{% block scanbar %}
+<form class="scan" method="post" action="{{ url_for('scan') }}">
+  {{ csrf_field() }}
+  <input name="code" aria-label="Scan or type a tag, serial or code" placeholder="Search by tag or serial, or scan a code"
+         autocomplete="off" autocapitalize="characters"{% if not quiet_search %} autofocus{% endif %}>
+  <button>Go</button>
+</form>
+{% endblock %}
+{% if bar %}
+{# The filter bar: the same four selections on every page. It always sends all four. #}
+{# On a narrow screen the bar is folded under one line that names every selection that is on. #}
+<input type="checkbox" id="fold-filters" class="fold" autocomplete="off">
+<label for="fold-filters" class="fold-control">Filters{% if bar.chosen %}: {{ bar.chosen }}{% endif %}</label>
+<form class="filters" method="get" action="{{ bar.action }}">
+  {% for key, value in bar.carry %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <label{% if bar.room %} class="on"{% endif %}>Room
+    <select name="room" data-submit-on-change>
+      <option value="">All rooms</option>
+      {% for r in bar.rooms %}<option value="{{ r.id }}"{% if r.id == bar.room %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+    </select></label>
+  <label{% if bar.by %} class="on"{% endif %}>Person
+    <select name="by" data-submit-on-change>
+      <option value="">Anyone</option>
+      {% for p in bar.people %}<option value="{{ p }}"{% if p == bar.by %} selected{% endif %}>{{ p }}</option>{% endfor %}
+    </select></label>
+  <label{% if bar.days %} class="on"{% endif %}>Period
+    <select name="days" data-submit-on-change>
+      <option value="">Any time</option>
+      {% for d in bar.periods %}<option value="{{ d }}"{% if d == bar.days %} selected{% endif %}>Last {{ d }} days</option>{% endfor %}
+    </select></label>
+  <input type="hidden" name="retired" value="">
+  <label class="check{% if bar.retired %} on{% endif %}"><input type="checkbox" name="retired" value="1"{% if bar.retired %} checked{% endif %} data-submit-on-change> Retired</label>
+  <button class="secondary">Apply</button>
+  {% if bar.on %}<a class="clear" href="{{ bar.clear_url }}">Clear</a>{% endif %}
+</form>
+{% endif %}
+</div>
+{% endif %}
+{% if current_work %}
+<div class="workband">
+  <span>Working on <a href="{{ url_for('work_order', wo_id=current_work.id) }}">{{ current_work.title }}</a></span>
+  <form method="post" action="{{ url_for('work_stop') }}">{{ csrf_field() }}<button class="link">Stop</button></form>
+</div>
+{% endif %}
+<main class="{% block mainclass %}{% endblock %}">
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<p class="flash {{ category }}" role="status">{{ message }}</p>
+{% endfor %}
+{% if bar and bar.line %}<p class="narrowed">{{ bar.line }}.</p>{% endif %}
+{% block body %}{% endblock %}
+</main>
+</div>
+</body>
+</html>

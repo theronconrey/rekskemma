@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_shape.html" import next_step, other_changes, change %}
+{% block title %}Receive · rekskemma{% endblock %}
+{% set quiet_search = true %}
+
+{# A delivery nobody ordered is written once. `button` is the class of its button: none
+   for the next step, "secondary" under Other changes. #}
+{% macro no_order_form(button='') %}
+  <form method="post" action="{{ url_for('receive_unordered') }}" class="row">
+    {{ csrf_field() }}
+    <input name="what" placeholder="What arrived, and from whom" aria-label="What arrived, and from whom" autocomplete="off" required maxlength="96">
+    <button{% if button %} class="{{ button }}"{% endif %}>Start</button>
+  </form>
+  <p class="muted">For a delivery nobody knows about. It opens a receiving work order, which stays open in Work until someone pairs it with a ticket or closes it.</p>
+{% endmacro %}
+
+{% block body %}
+{% set may = can('logistics') %}
+{# What it is #}
+<h1>Receive</h1>
+<p class="muted">Pick what the delivery is for. Then receive it, item by item.</p>
+
+{# The next step, or the Read only notice in its place #}
+{% if not may %}{{ cannot('logistics') }}
+{% elif tickets.available %}
+{% call next_step('Start from a ticket') %}
+  <form method="post" action="{{ url_for('receive_ticket') }}" class="row">
+    {{ csrf_field() }}
+    <input name="key" placeholder="Ticket number" aria-label="Ticket number" autocomplete="off" autocapitalize="characters" autofocus required maxlength="40">
+    <button>Open</button>
+  </form>
+  <p class="muted">Type or scan the ticket number. The delivery is looked up in {{ tickets.name }}.</p>
+{% endcall %}
+{% else %}
+{% call next_step('A delivery with no order') %}{{ no_order_form() }}{% endcall %}
+{% endif %}
+
+{# What is in it: the orders that are open #}
+<section class="card">
+  <h2>Orders that are open</h2>
+  {% if orders %}
+  <table>
+    <tr><th>Order</th><th class="num">Still due</th>{% if may %}<th></th>{% endif %}</tr>
+    {% for w in orders %}
+    <tr>
+      <td><a href="{{ url_for('receive_order', wo_id=w.id) }}">{{ w.title }}</a> <span class="tag">{{ WORK_KINDS[w.kind] }}</span>
+        <br><span class="muted">{{ code('WO', w.id) }}{% if w.external_key %} · {{ w.external_system }} {{ w.external_key }}{% endif %} · opened by {{ w.opened_by }}{% if current_work and current_work.id == w.id %} · you are working on this{% endif %}</span></td>
+      <td class="num">{% if not w.line_count %}<span class="muted">nothing listed</span>{% elif w.due %}<span class="tag below">{{ w.due }} still due</span>{% else %}all in{% endif %}</td>
+      {% if may %}
+      <td><form method="post" action="{{ url_for('receive_start', wo_id=w.id) }}">{{ csrf_field() }}<button class="secondary">Receive</button></form></td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No receiving or project order is open.</p>
+  {% endif %}
+</section>
+
+{# Other changes #}
+{% if may and tickets.available %}
+{% call other_changes() %}
+  {% call change('A delivery with no order') %}{{ no_order_form('secondary') }}{% endcall %}
+{% endcall %}
+{% endif %}
+{% endblock %}

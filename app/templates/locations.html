@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Locations · rekskemma{% endblock %}
+{% block body %}
+<h1>Locations</h1>
+<section class="card">
+  <h2>Rooms</h2>
+  {% if rooms %}
+  <ul class="list">
+    {% for r in rooms %}<li><a href="{{ url_for('location', loc_id=r.id) }}">{{ r.name }}</a>
+      {% if r.kind == 'room' %}<span class="tag {{ 'within' if r.wipe_required else 'unplanned' }}">{{ 'drives wiped before leaving' if r.wipe_required else 'drives may leave unwiped' }}</span>{% else %}<span class="tag">{{ r.kind }}</span>{% endif %}{% if r.retired_at %} <span class="tag closed">retired</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No rooms yet. Add the first one below.</p>
+  {% endif %}
+  {% if can('logistics', 'everywhere') %}
+  <form method="post" class="row">
+    {{ csrf_field() }}
+    <input name="name" aria-label="Room name" placeholder="Room name" required maxlength="80">
+    <button>Add room</button>
+  </form>
+  {% else %}
+  <p class="muted">Adding a room needs field logistics everywhere.</p>
+  {% endif %}
+</section>
+{% endblock %}
