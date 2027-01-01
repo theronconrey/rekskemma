@@ -35,20 +35,19 @@ This could never be tried while the repository was private. On a **clean**
 Fedora machine or a fresh virtual machine:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/theronconrey/rekskemma/main/install.sh | sudo sh 2>&1 | tee ~/r8-oneline.log
+curl -fsSL https://raw.githubusercontent.com/theronconrey/rekskemma/main/install.sh | sudo REKSKEMMA_VERSION=0.1.1 sh 2>&1 | tee ~/r8-oneline.log
 ```
 
-Expect it to end with "Done", a setup code, and "Version:   rekskemma" with the
-number. Then, on the same machine, a release by its number:
+Expect "from https://github.com/theronconrey/rekskemma/archive/refs/tags/v0.1.1.tar.gz",
+"this is rekskemma 0.1.1", and at the end "Done", a setup code, and
+"Version:   rekskemma 0.1.1". Then the newest code over it, with no number:
 
 ```bash
-mkdir -p ~/empty && cd ~/empty
-curl -fsSL https://raw.githubusercontent.com/theronconrey/rekskemma/main/install.sh -o install.sh
-sudo REKSKEMMA_VERSION=0.1.1 sh install.sh 2>&1 | tee ~/r8-named.log
+curl -fsSL https://raw.githubusercontent.com/theronconrey/rekskemma/main/install.sh | sudo sh 2>&1 | tee ~/r8-newest.log
 ```
 
-Expect "from https://github.com/theronconrey/rekskemma/archive/refs/tags/v0.1.1.tar.gz"
-and "this is rekskemma 0.1.1".
+Expect "from .../refs/heads/main.tar.gz" and a number ending `-dev`, with the
+release that was there named beside it.
 
 Send back: the four logs, and a yes or no for each numbered point in part 1 and
 each of the two installs in part 2, with what you saw where it differed.

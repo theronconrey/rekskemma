@@ -22,13 +22,14 @@ fleet's variation is a family tree you can see and trend.
 
 ## Install
 
-On Fedora, as root:
+On Fedora, the current release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/theronconrey/rekskemma/main/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/theronconrey/rekskemma/main/install.sh | sudo REKSKEMMA_VERSION=0.1.1 sh
 ```
 
-Or from a copy of the code: `sudo sh install.sh`.
+Without `REKSKEMMA_VERSION` you get the newest code on the main branch, which is
+between releases. From a copy of the code: `sudo sh install.sh`.
 
 The installer sets up PostgreSQL, a service account, the database, the service,
 a nightly backup, and HTTPS when it is opened to a network. It listens on the
@@ -36,7 +37,6 @@ local machine only until you say otherwise. When it finishes it prints a setup
 code; the first page asks for it and makes the first account.
 
 - **Update:** run the installer again. It keeps the settings and the data.
-- **A named release:** `sudo REKSKEMMA_VERSION=0.1.1 sh install.sh`.
 - **Details,** and what to know once it is running: [`app/README.md`](app/README.md).
 
 ## What it does
@@ -71,7 +71,7 @@ The reasoning behind each is in the
 
 ## Status
 
-Version 0.1.1. It works, and it should be expected to change.
+The current release is 0.1.1. It works, and it should be expected to change.
 
 - **Run on:** one real machine, installed, updated and restored from a backup:
   Fedora 45 with SELinux enforcing, PostgreSQL 18, Python 3.15. The tests run on

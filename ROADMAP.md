@@ -106,8 +106,8 @@ And two checks put off from stage 1:
 - [ ] **Run the tests on GitHub on every push.** There is no CI today; the tests run only where the code is written. A workflow would run the sixteen app suites, the seven database scenarios and the installer test on GitHub's Ubuntu runner, which carries PostgreSQL 16. It would not cover Fedora, SELinux or a real browser. Worth having before the repository is public.
 - [x] **Release 0.1.0,** privately, on 31 December 2026, after six rounds on a real machine.
 - [x] **Security headers,** and no inline script anywhere, for 0.1.1.
-- [ ] **Release 0.1.1 and make the repository public.** The first public release.
-- [ ] **Try the one-line install and a release by its number** from the public address. Neither could work while the repository was private.
+- [x] **Release 0.1.1 and make the repository public,** on 31 December 2026. The main branch has moved on to `0.2.0-dev`.
+- [ ] **Try the one-line install and a release by its number on a real machine.** Both work from the public address with the system steps skipped, which is as far as they can be run where the code is written. The handoff's part 2 is the real try.
 - [ ] **An RPM package.** The native way to ship on RHEL and Fedora, for organisations that will not pipe a script into a root shell.
 - [ ] **A container image.** The easiest way to try it.
 - [ ] **Run the test suites on PostgreSQL 17 and 18.** It works on 18; the suites have only run on 16.

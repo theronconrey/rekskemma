@@ -9,7 +9,11 @@ changes the database or what people see, and the last part for fixes alone. A
 number that ends `-dev` is the code between releases: it is not a release, and
 cannot be asked for by number.
 
-## 0.1.1, not yet released
+## 0.2.0-dev, in progress
+
+Nothing yet beyond 0.1.1.
+
+## 0.1.1, 31 December 2026
 
 The first public release. It is 0.1.0 with what follows.
 
