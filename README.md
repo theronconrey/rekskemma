@@ -105,10 +105,17 @@ and from how biology names variation. The published accounts it draws on:
 - Meta Engineering, [Making Facebook self-healing](https://engineering.fb.com/2011/09/15/data-center-engineering/making-facebook-self-healing/)
   and [How Facebook keeps its large-scale infrastructure hardware up and running](https://engineering.fb.com/2020/12/09/data-center-engineering/how-facebook-keeps-its-large-scale-infrastructure-hardware-up-and-running/):
   repair by automation, with a check after every repair.
+- AWS, [Data center controls](https://aws.amazon.com/compliance/data-center/controls/);
+  Google, [How data center security works](https://blog.google/inside-google/infrastructure/how-data-center-security-works/);
+  Microsoft, [Datacenter asset management](https://learn.microsoft.com/en-us/compliance/assurance/assurance-datacenter-asset-management):
+  one inventory from receiving to destruction, and custody of anything that holds data.
+- Dropbox, [Automating datacenter operations at Dropbox](https://dropbox.tech/infrastructure/automating-datacenter-operations-at-dropbox):
+  validating new and repaired servers before they go back to work.
 - McBroome and others, [Automated agnostic designation of pathogen lineages](https://pmc.ncbi.nlm.nih.gov/articles/PMC10847047):
   how a new lineage is proposed, reviewed and named.
 
-The full list is at the end of the [platform design](docs/platform-design.md#sources).
+All twenty sources, with what each was used for, are at the end of the
+[platform design](docs/platform-design.md#sources).
 
 ## Licence
 

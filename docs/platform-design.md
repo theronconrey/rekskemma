@@ -363,7 +363,7 @@ Every decision is kept in one list, `docs/decisions.md` in the repository: five 
 
 ## Sources
 
-Nine pages were opened and read for this document.
+Twenty pages were opened and read: nine for this document, in the first table, and eleven on how large operators and existing tools track hardware, in the second. NIST SP 800-88 is named by AWS and Microsoft but was not itself reviewed.
 
 | Source | Publisher | Used for |
 | --- | --- | --- |
@@ -376,3 +376,19 @@ Nine pages were opened and read for this document.
 | [Making Facebook self-healing](https://engineering.fb.com/2011/09/15/data-center-engineering/making-facebook-self-healing/) | Meta Engineering, 15 September 2011 | Automated remediation, flag for part replacement, check after repair |
 | [How Facebook keeps its large-scale infrastructure hardware up and running](https://engineering.fb.com/2020/12/09/data-center-engineering/how-facebook-keeps-its-large-scale-infrastructure-hardware-up-and-running/) | Meta Engineering, 9 December 2020 | Software remediation before a repair ticket |
 | [Software and hardware remediations at Meta](https://atscaleconference.com/software-and-hardware-remediations-at-meta/) | @Scale | Detection checks feeding remediation |
+
+How operators and existing tools track hardware:
+
+| Source | Publisher | Used for |
+| --- | --- | --- |
+| [Data center controls](https://aws.amazon.com/compliance/data-center/controls/) | AWS | Central inventory system, tracking after procurement, media decommissioning |
+| [How data center security works](https://blog.google/inside-google/infrastructure/how-data-center-security-works/) | Google | Drive tracking by barcode and asset tag, erase and destruction |
+| [Data center circularity](https://datacenters.google/circularity) | Google | Components harvested for reuse, 2024 figure |
+| [Datacenter asset management](https://learn.microsoft.com/en-us/compliance/assurance/assurance-datacenter-asset-management) | Microsoft | Receiving, tagging, ownership, classification, transport custody, end-of-life media |
+| [Circular datacenter infographic](https://datacenters.microsoft.com/wp-content/uploads/2025/04/Circular-Datacenter-Infographic-Final.pdf) | Microsoft, 2025 | Circular Centers and 2024 reuse figures |
+| [Facebook Ops: each staffer manages 20,000 servers](https://datacenterknowledge.com/archives/2013/11/20/facebook-ops-staffer-manages-20000-servers) | Data Center Knowledge, 20 November 2013 | Components tracked by serial number, failure data |
+| [How Facebook deals with PCIe faults](https://engineering.fb.com/2021/06/02/data-center-engineering/how-facebook-deals-with-pcie-faults-to-keep-our-data-centers-running-reliably/) | Meta Engineering, 2 June 2021 | Automated remediation, repair tickets, repair history |
+| [Production monitoring of optics in Meta datacenters](https://designthesolution.org/wp-content/uploads/2025/09/final-production-monitoring-of-optics-in-meta-datacenters-anju-john-susu-he-absar-ulhassan-qing-wang-chet-powers.pdf) | John, He, Ulhassan, Wang and Powers | Asset database updated from switch-port serials |
+| [Automating datacenter operations at Dropbox](https://dropbox.tech/infrastructure/automating-datacenter-operations-at-dropbox) | Dropbox, 16 January 2019 | Validation of new and repaired servers |
+| [Hardware asset inventory guide](https://netboxlabs.com/docs/learn/guides/hardware-asset-inventory) | NetBox Labs | Device and device-type model, status values, discovery |
+| [Hardware State Manager API](https://cray-hpe.github.io/docs-csm/en-16/api/smd) | HPE Cray | Inventory by location and by part, Redfish discovery |
